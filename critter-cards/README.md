@@ -58,8 +58,8 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 
 **Home** has six things to do:
 
-- **👹 Boss Battles** — ten bosses, one after another: a giant Mega beast of
-  each of the nine kinds, each on a different body plan (from the Lord of
+- **👹 Boss Battles** — thirteen bosses, one after another: a giant Mega beast
+  of each of the twelve kinds, each on a different body plan (from the Lord of
   Flames to the Shadow Lord), and last the Darkness King, Ruler of the
   Darkness. A boss arrives with a
   warning, a storm of lightning and the ground shaking, and climbs out of a
@@ -108,19 +108,22 @@ It stays futuristic when it evolves.
 
 ## Kinds
 
-Nine kinds, each with its own special move:
+Twelve kinds, each with its own special move:
 
-| Kind        | Special move looks like                          |
-| ----------- | ------------------------------------------------ |
-| 🔥 Fire     | fireballs                                        |
-| 💧 Water    | jets of water                                    |
-| 🍃 Leaf     | thorns shot like arrows                          |
-| ⚡ Spark    | lightning out of the sky                         |
-| 🪨 Rock     | boulders falling                                 |
-| 🐲 Dragon   | a stream of purple-and-blue dragon fire          |
-| 🔮 Psychic  | glowing pink rings that squeeze the target       |
-| 🥊 Fighting | a flurry of glowing fists                        |
-| 🌑 Dark     | black spikes bursting out of the ground round it |
+| Kind        | Special move looks like                              |
+| ----------- | ---------------------------------------------------- |
+| 🔥 Fire     | fireballs                                            |
+| 💧 Water    | jets of water                                        |
+| 🍃 Leaf     | thorns shot like arrows                              |
+| ⚡ Spark    | lightning out of the sky                             |
+| 🪨 Rock     | boulders falling                                     |
+| 🐲 Dragon   | a stream of purple-and-blue dragon fire              |
+| 🔮 Psychic  | glowing pink rings that squeeze the target           |
+| 🥊 Fighting | a flurry of glowing fists                            |
+| 🌑 Dark     | black spikes bursting out of the ground round it     |
+| 👻 Ghost    | see-through glowing spirits drifting in              |
+| 🧚 Fairy    | a twirling ribbon of glitter and petals              |
+| ⚙️ Steel    | spinning blades of polished chrome, showering sparks |
 
 The attacks are meant to look real (`src/fx.ts`): fire and magic are
 hundreds of soft glowing particles that add their light together, so they burn
@@ -177,8 +180,9 @@ knockout — go into **slow motion** for a moment (`LIVELY` in
 
 Who beats whom is `STRONG_AGAINST` in `src/critters.ts`: every kind is strong
 against at least one other and weak against at least one other. The five
-starters are the first five kinds; generated beasts cycle through all nine,
-and there is a boss for each kind — ten bosses with the Darkness King.
+starters are the first five kinds; generated beasts cycle through all twelve,
+and there is a boss for each kind — thirteen bosses with the Darkness King.
+A ghost hit leaves its target shivering, pale and chilled.
 
 ## Evolution and Mega Evolution
 
