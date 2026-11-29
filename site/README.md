@@ -51,27 +51,45 @@ the same origin, tapping one stays inside the installed app.
 Each game also gets its own manifest, so a game page can be installed directly
 as its own app if you'd rather skip the gallery.
 
-The icons in `site/assets/icons/` are generated from `assets/web-app-manifest-512x512.png`
-(Chofter's own mark) flattened onto the site's cream — iOS drops transparency,
-so an unflattened icon would sit on black. To regenerate them after a logo
-change:
+The logo is Liam's hammer, `assets/liam-logo.png` (1024 × 1024, transparent).
+Everything else is made from it:
+
+| File                             | What it's for                                        |
+| -------------------------------- | ---------------------------------------------------- |
+| `assets/logo-512.png`            | the logo at the top of the gallery (transparent)     |
+| `assets/favicon.ico`             | the browser tab, at 16, 32 and 48 px                 |
+| `assets/icons/favicon-32.png`    | the browser tab, for browsers that prefer a PNG      |
+| `assets/icons/icon-192.png`      | installed app icon, and the tab on big screens       |
+| `assets/icons/icon-512.png`      | installed app icon; the logo in the page's JSON-LD   |
+| `assets/icons/icon-maskable-512` | Android's shaped icons, the logo inside the safe 80% |
+| `assets/icons/apple-touch-icon`  | the iPhone and iPad home screen                      |
+| `assets/share.png`               | the picture when a link is shared (1200 × 630)       |
+
+The icons are flattened onto the site's cream — iOS drops transparency, so an
+unflattened icon would sit on black. To remake them after a logo change:
 
 ```bash
 python3 - <<'PY'
 from PIL import Image
-src = Image.open('site/assets/web-app-manifest-512x512.png').convert('RGBA')
+src = Image.open('site/assets/liam-logo.png').convert('RGBA')
 BG = (253, 247, 236, 255)
 def render(size, inset):
     c = Image.new('RGBA', (size, size), BG)
     box = round(size * (1 - inset * 2))
     c.alpha_composite(src.resize((box, box), Image.LANCZOS), ((size - box) // 2,) * 2)
     return c
-render(192, 0.08).save('site/assets/icons/icon-192.png')
-render(512, 0.08).save('site/assets/icons/icon-512.png')
-render(512, 0.20).save('site/assets/icons/icon-maskable-512.png')  # 80% safe zone
-render(180, 0.10).save('site/assets/icons/apple-touch-icon.png')
+render(192, 0.04).save('site/assets/icons/icon-192.png')
+render(512, 0.04).save('site/assets/icons/icon-512.png')
+render(512, 0.18).save('site/assets/icons/icon-maskable-512.png')  # 80% safe zone
+render(180, 0.06).save('site/assets/icons/apple-touch-icon.png')
+render(32, 0.0).save('site/assets/icons/favicon-32.png')
+render(48, 0.0).save('site/assets/favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
+src.resize((512, 512), Image.LANCZOS).save('site/assets/logo-512.png')
 PY
 ```
+
+`share.png` is the logo on the left of the cream and "Liam K Games" in DejaVu
+Sans Bold on the right; remake it by hand if the logo changes.
 
 The service worker precaches the gallery and stale-while-revalidates everything
 else on the origin, so a game you've played once keeps working with no network.

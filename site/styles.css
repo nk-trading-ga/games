@@ -63,6 +63,7 @@ body {
  */
 .hero-title {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: clamp(10px, 2vw, 18px);
@@ -75,21 +76,20 @@ body {
  * itself as just "Games".
  */
 .hero-logo {
-  width: clamp(160px, 28vw, 300px);
+  width: clamp(150px, 24vw, 240px);
   height: auto;
   /*
-   * The wordmark is near-black on transparency, which vanishes against the
-   * dark theme. A cream plate in dark mode keeps the brand colours honest
-   * rather than recolouring someone's logo; light mode is already this cream,
-   * so the plate is invisible there and costs nothing.
+   * The hammer is dark iron on transparency, which sinks into the dark theme.
+   * A round cream plate in dark mode keeps it as drawn rather than recolouring
+   * it; light mode is already this cream, so the plate is invisible there.
    */
-  border-radius: 14px;
+  border-radius: 50%;
 }
 
 @media (prefers-color-scheme: dark) {
   .hero-logo {
     background: #fdf7ec;
-    padding: 10px 14px;
+    padding: 12px;
   }
 }
 

@@ -28,8 +28,8 @@ const ICONS_SRC = path.join(SITE_DIR, "assets", "icons");
 const ICONS_OUT = path.join(OUT_DIR, "icons");
 
 /**
- * The installed app's identity. The icons are Chofter's own knotwork C, taken
- * from chofter.com and flattened onto the site's cream so iOS — which drops
+ * The installed app's identity. The icons are Liam's hammer logo
+ * (assets/liam-logo.png), flattened onto the site's cream so iOS — which drops
  * transparency — doesn't render it on black.
  */
 const APP = {
@@ -465,6 +465,8 @@ function renderInstallHead({title, manifest, up = ""}) {
     -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <link rel="icon" href="${up}favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="${up}icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="${up}icons/icon-192.png" />
     <link rel="apple-touch-icon" href="${up}icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -744,7 +746,7 @@ const SW_REGISTER = `      if ('serviceWorker' in navigator) {
         });
       }`;
 
-function renderPage(games) {
+function renderPage(games, logoFile) {
   const published = games.filter(g => g.status === "published");
   const development = games.filter(g => g.status !== "published");
   const cards = published.map(renderCard).join("\n");
@@ -776,9 +778,22 @@ ${renderShareHead({
     url: `${SITE_URL}/${SHARE_IMAGE}`,
     file: path.join(SITE_DIR, "assets", SHARE_IMAGE),
   },
-  alt: "Pictures from the games",
+  alt: "Liam's hammer logo beside the words Liam K Games",
 })}
     <link rel="stylesheet" href="styles.css" />
+    <script type="application/ld+json">
+${JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: APP.name,
+  url: `${SITE_URL}/`,
+  publisher: {
+    "@type": "Organization",
+    name: APP.name,
+    logo: `${SITE_URL}/icons/icon-512.png`,
+  },
+})}
+    </script>
     <script>
 ${SW_REGISTER}
     </script>
@@ -786,6 +801,7 @@ ${SW_REGISTER}
   <body>
     <header class="hero">
       <div class="hero-title">
+        <img class="hero-logo" src="${logoFile}" alt="Liam's hammer logo" width="512" height="512">
         <h1>${escapeHtml(APP.name)}</h1>
       </div>
       <p>Little games, made for fun. Best on a tablet.</p>
@@ -848,8 +864,22 @@ for (const game of games) {
 }
 
 // ---- the gallery page --------------------------------------------------------
-
-fs.writeFileSync(path.join(OUT_DIR, "index.html"), renderPage(staged));
+//
+// The logo is stamped before the page is rendered, because the page links to
+// the stamped name; see ASSET_CACHE_NAME.
+const logoFile = stampAsset(
+  path.join(SITE_DIR, "assets", "logo-512.png"),
+  OUT_DIR,
+);
+fs.writeFileSync(
+  path.join(OUT_DIR, "index.html"),
+  renderPage(staged, logoFile),
+);
+// Browsers ask for /favicon.ico on their own, whatever the page says.
+fs.copyFileSync(
+  path.join(SITE_DIR, "assets", "favicon.ico"),
+  path.join(OUT_DIR, "favicon.ico"),
+);
 fs.cpSync(path.join(SITE_DIR, "styles.css"), path.join(OUT_DIR, "styles.css"));
 fs.cpSync(
   path.join(SITE_DIR, "assets", SHARE_IMAGE),
@@ -885,11 +915,14 @@ fs.writeFileSync(
       "./manifest.webmanifest",
       "./icons/icon-192.png",
       "./icons/apple-touch-icon.png",
+      "./icons/favicon-32.png",
+      "./favicon.ico",
     ],
     // The gallery's pictures. Precached like the shell so the first offline
     // open still has its artwork, but into the cache that survives a deploy
     // and only for the ones not already there.
     [
+      `./${logoFile}`,
       ...staged
         .filter(g => g.cardFile)
         .map(g => `./games/${g.name}/${g.cardFile}`),
