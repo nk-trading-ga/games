@@ -136,6 +136,7 @@ export type Reaction =
   | "wet"
   | "float"
   | "shadow"
+  | "spook"
   | "squeeze";
 
 const BY_KIND: Record<Kind, Reaction> = {
@@ -148,6 +149,9 @@ const BY_KIND: Record<Kind, Reaction> = {
   psychic: "float",
   fighting: "head",
   dark: "shadow",
+  ghost: "spook",
+  fairy: "float",
+  steel: "side",
 };
 
 const BY_MELEE: Record<Melee, Reaction> = {

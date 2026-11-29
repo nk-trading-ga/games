@@ -66,6 +66,9 @@ const ZAP: Flame = {hot: 0xffffff, edge: 0x5aa8ff, light: 0xbfe0ff};
 const WATERY: Flame = {hot: 0xbfe8ff, edge: 0x1a6aff, light: 0x6ab8ff};
 const LEAFY: Flame = {hot: 0xd8ff9a, edge: 0x2a8a2a, light: 0x9be36a};
 const EARTHY: Flame = {hot: 0xffd8a0, edge: 0x8a5a2a, light: 0xffb070};
+const GHOSTLY: Flame = {hot: 0xd8f6ff, edge: 0x3a5aff, light: 0x9ad8ff};
+const FAIRY: Flame = {hot: 0xfff0fa, edge: 0xff5ab8, light: 0xffa8e0};
+const STEEL: Flame = {hot: 0xffe8c0, edge: 0xff7a20, light: 0xffc890};
 
 /**
  * Each kind's look, for the moves every kind can do — a meteor, a wave, a
@@ -76,7 +79,7 @@ const THEME: Record<
   Kind,
   {
     flame: Flame;
-    solid: "rock" | "water" | "leaf" | "glow" | "glass";
+    solid: "rock" | "water" | "leaf" | "glow" | "glass" | "metal";
     smoke: number;
   }
 > = {
@@ -89,6 +92,9 @@ const THEME: Record<
   psychic: {flame: PSYCHIC, solid: "glow", smoke: 0x5a3a6a},
   fighting: {flame: PUNCH, solid: "glow", smoke: 0x4a3a2a},
   dark: {flame: SHADOW, solid: "glass", smoke: 0x0a0410},
+  ghost: {flame: GHOSTLY, solid: "glow", smoke: 0x8aa0c0},
+  fairy: {flame: FAIRY, solid: "glow", smoke: 0xffd8ee},
+  steel: {flame: STEEL, solid: "metal", smoke: 0x6a7480},
 };
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -109,6 +115,13 @@ const water = new THREE.MeshStandardMaterial({
   envMapIntensity: 2.2,
 });
 const ringGeo = new THREE.RingGeometry(0.8, 1, 48);
+// Polished steel: smooth and very metallic, so it flashes with reflections.
+const chrome = new THREE.MeshStandardMaterial({
+  color: 0xd8dee6,
+  metalness: 0.95,
+  roughness: 0.18,
+});
+const ghostMat = energyMaterial(0x9ad8ff);
 const streamMat = waterMaterial();
 const psyEnergy = energyMaterial(0xff5ecf);
 const slashGeo = new THREE.PlaneGeometry(0.05, 0.9);
@@ -292,6 +305,12 @@ export class Effects {
         return this.punches(shot);
       case "shadow":
         return this.shadow(shot);
+      case "ghosts":
+        return this.ghosts(shot);
+      case "sparkle":
+        return this.sparkle(shot);
+      case "blades":
+        return this.blades(shot);
       case "tackle":
         // A tackle is the beast itself running in; the battle moves it.
         shot.onImpact(0);
@@ -1217,7 +1236,13 @@ export class Effects {
   ): Promise<void> {
     // Black glass for the dark kind, thorns for leaf, stone for rock.
     const mat =
-      kind === "leaf" ? thornMat : kind === "rock" ? rockMats[0] : obsidian;
+      kind === "leaf"
+        ? thornMat
+        : kind === "rock"
+          ? rockMats[0]
+          : kind === "steel"
+            ? chrome
+            : obsidian;
     const f = THEME[kind].flame;
     const m = new THREE.Mesh(spikeGeo, mat);
     m.position.copy(at);
@@ -1312,6 +1337,9 @@ export class Effects {
     } else if (t.solid === "leaf") {
       m = new THREE.Mesh(leafGeo, leafMat);
       size *= 2.4;
+    } else if (t.solid === "metal") {
+      m = new THREE.Mesh(shardGeo, chrome);
+      m.scale.set(1, 1.4, 1);
     } else if (t.solid === "glass") {
       m = new THREE.Mesh(shardGeo, obsidian);
       m.scale.set(1, 1.6, 1);
@@ -1455,7 +1483,12 @@ export class Effects {
     this.shockwave(ground, f.light, s);
     await this.clock.wait(0.4);
     // Spiky kinds burst up in spikes; the rest in a pillar.
-    if (t.solid === "leaf" || t.solid === "glass" || kind === "rock") {
+    if (
+      t.solid === "leaf" ||
+      t.solid === "glass" ||
+      t.solid === "metal" ||
+      kind === "rock"
+    ) {
       const count = big ? 12 : 6;
       const spikes: Array<Promise<void>> = [];
       for (let i = 0; i < count; i++) {
@@ -2459,5 +2492,265 @@ export class Effects {
       {...shot, big: true},
       {hot: 0xffffff, edge: neon, light: neon},
     );
+  }
+
+  // ---- ghost, fairy, steel ------------------------------------------------
+
+  /**
+   * Ghosts: see-through glowing spirits, a round head trailing a wisp of a
+   * tail, drifting in on a wavering path and passing into the target.
+   */
+  private ghosts(shot: Shot): Promise<void> {
+    const big = shot.big;
+    const s = (big ? EFFECTS.superScale : 1) * shot.power;
+    const count = big ? 9 : 4;
+    const side = new THREE.Vector3()
+      .subVectors(shot.to, shot.from)
+      .cross(up)
+      .normalize();
+    const phase = Array.from({length: count}, () => Math.random() * 6.3);
+    const lights = this.carried(count, GHOSTLY.light, 6 * s);
+    this.sounds.play("rise");
+    return this.volley({
+      count,
+      flight: EFFECTS.flight * 1.6,
+      stagger: EFFECTS.stagger * 2,
+      make: () => {
+        const g = new THREE.Group();
+        const head = new THREE.Mesh(sphere, ghostMat);
+        const tail = new THREE.Mesh(
+          new THREE.ConeGeometry(0.8, 2.2, 16, 1, true),
+          ghostMat,
+        );
+        tail.rotation.x = -Math.PI / 2;
+        tail.position.z = -1.4;
+        g.add(head, tail);
+        // Two dark hollow eyes.
+        for (const x of [-0.35, 0.35]) {
+          const eye = new THREE.Mesh(
+            sphere,
+            new THREE.MeshBasicMaterial({color: 0x0a1028}),
+          );
+          eye.scale.set(0.16, 0.24, 0.1);
+          eye.position.set(x, 0.15, 0.92);
+          g.add(eye);
+        }
+        g.scale.setScalar(0.22 * s);
+        return g;
+      },
+      path: (t, i, out) => {
+        out.lerpVectors(shot.from, shot.to, t);
+        out.addScaledVector(side, Math.sin(t * 7 + phase[i]) * 0.4 * (1 - t));
+        out.y +=
+          Math.sin(t * 5 + phase[i]) * 0.25 + Math.sin(Math.PI * t) * 0.4;
+      },
+      frame: (piece, _t, _dt, i) => {
+        piece.lookAt(shot.to);
+        this.stage.smoke.emit({
+          at: piece.position,
+          spread: 0.2,
+          life: [0.4, 0.7],
+          size: [0.15 * s, 0.5 * s],
+          color: [0xd8f0ff, 0x6a8ac8],
+          alpha: [0.3, 0],
+          gravity: -0.4,
+        });
+        lights[i]?.move(piece.position);
+      },
+      land: (at, i) => {
+        lights[i]?.release();
+        // A cold burst as it passes into the target.
+        this.stage.smoke.emit({
+          at,
+          count: 6,
+          spread: 1.2 * s,
+          life: [0.6, 1.0],
+          size: [0.3 * s, 1.0 * s],
+          color: [0xe0f6ff, 0x5a7ab0],
+          alpha: [0.45, 0],
+          drag: 2,
+        });
+        this.stage.glow.emit({
+          at,
+          count: 12,
+          spread: 1.4 * s,
+          life: [0.3, 0.6],
+          size: [0.3 * s, 0.02],
+          color: [GHOSTLY.hot, GHOSTLY.edge],
+        });
+        this.bubbleOf(at, GHOSTLY.light, 0.8 * s, 0.5);
+        this.stage.lights.flash(at, GHOSTLY.light, 10 * s, 0.4);
+        this.sounds.play(i === count - 1 ? (big ? "superHit" : "hit") : "tap");
+        this.shakeOnHit(shot);
+        shot.onImpact(i);
+      },
+    });
+  }
+
+  /**
+   * Fairy magic: a stream of glitter and petals swirling across, bursting in
+   * a shower of sparkles where it lands.
+   */
+  private sparkle(shot: Shot): Promise<void> {
+    const big = shot.big;
+    const s = (big ? EFFECTS.superScale : 1) * shot.power;
+    const count = big ? 18 : 8;
+    const dir = new THREE.Vector3().subVectors(shot.to, shot.from).normalize();
+    const side = new THREE.Vector3().crossVectors(dir, up).normalize();
+    const lift = new THREE.Vector3().crossVectors(side, dir).normalize();
+    const lights = this.carried(count, FAIRY.light, 6 * s);
+    this.sounds.play("charge");
+    return this.volley({
+      count,
+      flight: EFFECTS.flight * 1.2,
+      stagger: EFFECTS.stagger * 0.8,
+      make: i => {
+        if (i % 2 === 0) {
+          const star = new THREE.Mesh(shardGeo, hotCore);
+          star.scale.setScalar(0.08 * s);
+          return star;
+        }
+        const petal = new THREE.Mesh(petalGeo, petalMat);
+        petal.scale.set(0.12 * s, 0.02 * s, 0.07 * s);
+        return petal;
+      },
+      path: (t, i, out) => {
+        // A twirling ribbon, the way fairy dust is drawn.
+        const a = t * Math.PI * 4 + i * 0.8;
+        const r = 0.35 * Math.sin(Math.PI * t) * s;
+        out.lerpVectors(shot.from, shot.to, t);
+        out.addScaledVector(side, Math.cos(a) * r);
+        out.addScaledVector(lift, Math.sin(a) * r);
+      },
+      frame: (piece, _t, dt, i) => {
+        piece.rotation.x += dt * 8;
+        piece.rotation.y += dt * 5;
+        this.stage.glow.emit({
+          at: piece.position,
+          count: 2,
+          spread: 0.3,
+          life: [0.3, 0.6],
+          size: [0.14 * s, 0.01],
+          color: [0xffffff, i % 3 ? 0xff7ac8 : 0xfff2a8],
+          alpha: [0.45, 0],
+          gravity: 0.6,
+        });
+        lights[i]?.move(piece.position);
+      },
+      land: (at, i) => {
+        lights[i]?.release();
+        this.stage.glow.emit({
+          at,
+          count: 22,
+          spread: 2 * s,
+          life: [0.4, 0.8],
+          size: [0.3 * s, 0.01],
+          color: [0xffffff, 0xff7ac8],
+          gravity: 1.2,
+          drag: 2,
+        });
+        this.stage.sparks.burst(at, {
+          color: [0xff6fb8, 0xffb3d6, 0xfff2a8, 0xa8f0ff],
+          count: 8,
+          speed: 2 * s,
+          lift: 1.5,
+          gravity: 2,
+          ttl: 0.8,
+          size: 0.8 * s,
+        });
+        this.stage.lights.flash(at, FAIRY.light, 8 * s, 0.3);
+        if (i % 3 === 0) {
+          this.sounds.play("tap");
+        }
+        if (i === count - 1) {
+          this.sounds.play(big ? "superHit" : "hit");
+          this.shockwave(at, FAIRY.light, 1.2 * s);
+        }
+        this.shakeOnHit(shot);
+        shot.onImpact(i);
+      },
+    });
+  }
+
+  /**
+   * Steel: spinning blades of polished metal, flashing as they turn, landing
+   * in a spray of hot sparks.
+   */
+  private blades(shot: Shot): Promise<void> {
+    const big = shot.big;
+    const s = (big ? EFFECTS.superScale : 1) * shot.power;
+    const count = big ? 10 : 4;
+    const ends = Array.from({length: count}, () =>
+      shot.to
+        .clone()
+        .add(new THREE.Vector3(spread(0.3), spread(0.25), spread(0.3))),
+    );
+    this.sounds.play("whoosh");
+    return this.volley({
+      count,
+      flight: EFFECTS.flight * 0.8,
+      stagger: EFFECTS.stagger * 1.5,
+      make: () => {
+        // A four-pointed throwing blade round a hub.
+        const g = new THREE.Group();
+        const hub = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.35, 0.12, 16),
+          chrome,
+        );
+        hub.rotation.x = Math.PI / 2;
+        g.add(hub);
+        for (let k = 0; k < 4; k++) {
+          const blade = new THREE.Mesh(
+            new THREE.ConeGeometry(0.28, 1.1, 4),
+            chrome,
+          );
+          const a = (k / 4) * Math.PI * 2;
+          blade.position.set(Math.cos(a) * 0.75, Math.sin(a) * 0.75, 0);
+          blade.rotation.z = a - Math.PI / 2;
+          blade.scale.z = 0.25;
+          g.add(blade);
+        }
+        g.scale.setScalar(0.28 * s);
+        return g;
+      },
+      path: (t, i, out) => {
+        out.lerpVectors(shot.from, ends[i], t);
+        out.y += Math.sin(Math.PI * t) * 0.3;
+      },
+      frame: (piece, _t, dt) => {
+        // Faced along its flight, spinning like a saw.
+        piece.lookAt(shot.to);
+        piece.rotateZ(dt * 40);
+        if (Math.random() < 0.4) {
+          this.stage.glow.emit({
+            at: piece.position,
+            spread: 0.4,
+            life: [0.1, 0.2],
+            size: [0.15 * s, 0.01],
+            color: [0xffffff, 0xd8e8ff],
+          });
+        }
+      },
+      land: (at, i) => {
+        // Metal on hide: hot sparks raining down.
+        this.stage.glow.emit({
+          at,
+          count: 24,
+          spread: 3.5 * s,
+          life: [0.3, 0.6],
+          size: [0.12 * s, 0.01],
+          color: [STEEL.hot, STEEL.edge],
+          gravity: 6,
+          drag: 1,
+        });
+        this.stage.lights.flash(at, STEEL.light, 10 * s, 0.2);
+        this.sounds.play(i === count - 1 && big ? "superHit" : "hit");
+        if (i === count - 1) {
+          this.shockwave(at, 0xd8e8ff, s);
+        }
+        this.shakeOnHit(shot);
+        shot.onImpact(i);
+      },
+    });
   }
 }

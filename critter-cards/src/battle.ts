@@ -374,6 +374,13 @@ export class Battle {
           rz += (Math.random() - 0.5) * 0.12 * (1 - u);
           tint = [0.25 * (1 - u), 0, 0.4 * (1 - u)];
           break;
+        case "spook":
+          // Shivering, gone pale and see-through-looking, a chill in it.
+          x += (Math.random() - 0.5) * 0.05 * (1 - u);
+          rz += Math.sin(u * 50) * 0.08 * (1 - u);
+          sy *= 1 - 0.08 * Math.sin(Math.min(1, u * 3) * Math.PI);
+          tint = [0.35 * (1 - u), 0.55 * (1 - u), 0.7 * (1 - u)];
+          break;
         case "squeeze": {
           const p = Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u);
           sx *= 1 - 0.3 * p;
@@ -989,6 +996,7 @@ export class Battle {
       wet: 1.0,
       float: 1.5,
       shadow: 1.1,
+      spook: 1.2,
       squeeze: 0.9,
     };
     target.react = {
@@ -1069,6 +1077,16 @@ export class Battle {
           alpha: [0.5, 0],
           gravity: -0.6,
         });
+      } else if (reaction === "spook") {
+        this.stage.smoke.emit({
+          at,
+          spread: 0.3,
+          life: [0.5, 0.8],
+          size: [0.2, 0.6],
+          color: [0xd8f0ff, 0x6a8ac8],
+          alpha: [0.35, 0],
+          gravity: -0.8,
+        });
       } else if (reaction === "float" && Math.random() < 0.5) {
         this.stage.glow.emit({
           at,
@@ -1081,7 +1099,7 @@ export class Battle {
       const long = reaction === "burn" ? 1.3 : reaction === "float" ? 1.4 : 0.8;
       return (
         t > long ||
-        !["burn", "shock", "wet", "shadow", "float"].includes(reaction)
+        !["burn", "shock", "wet", "shadow", "float", "spook"].includes(reaction)
       );
     });
   }

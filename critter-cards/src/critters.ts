@@ -11,7 +11,10 @@ export type Kind =
   | "dragon"
   | "psychic"
   | "fighting"
-  | "dark";
+  | "dark"
+  | "ghost"
+  | "fairy"
+  | "steel";
 
 /** What a move looks like when it is used. */
 export type EffectKind =
@@ -24,7 +27,10 @@ export type EffectKind =
   | "dragon"
   | "psychic"
   | "punch"
-  | "shadow";
+  | "shadow"
+  | "ghosts"
+  | "sparkle"
+  | "blades";
 
 export interface Move {
   name: string;
@@ -146,6 +152,9 @@ export const KIND_ICON: Record<Kind, string> = {
   psychic: "🔮",
   fighting: "🥊",
   dark: "🌑",
+  ghost: "👻",
+  fairy: "🧚",
+  steel: "⚙️",
 };
 
 export const KIND_NAME: Record<Kind, string> = {
@@ -158,6 +167,9 @@ export const KIND_NAME: Record<Kind, string> = {
   psychic: "Psychic",
   fighting: "Fighting",
   dark: "Dark",
+  ghost: "Ghost",
+  fairy: "Fairy",
+  steel: "Steel",
 };
 
 /**
@@ -165,20 +177,26 @@ export const KIND_NAME: Record<Kind, string> = {
  * drink up water and crack rock, spark zaps water, rock smothers fire and
  * shrugs off spark. Dragons are strong against dragons and shrug off spark;
  * psychic minds outwit fighters; fighters punch through rock and dark; and
- * the dark swallows psychic powers and dragons alike. Each kind is strong
+ * the dark swallows psychic powers and dragons alike. Ghosts haunt psychic
+ * minds and other ghosts, and fear the dark; fairy magic beats dragons, the
+ * dark and fighters; steel cuts through fairy magic and rock, and melts in fire
+ * or buckles under a fighter's fists. Each kind is strong
  * against at least one other and weak against at least one other, so no pick
  * is a bad pick.
  */
 export const STRONG_AGAINST: Record<Kind, ReadonlyArray<Kind>> = {
-  fire: ["leaf"],
+  fire: ["leaf", "steel"],
   water: ["fire", "rock"],
   leaf: ["water", "rock"],
   spark: ["water"],
   rock: ["fire", "spark"],
   dragon: ["dragon", "spark"],
   psychic: ["fighting"],
-  fighting: ["rock", "dark"],
-  dark: ["psychic", "dragon"],
+  fighting: ["rock", "dark", "steel"],
+  dark: ["psychic", "dragon", "ghost"],
+  ghost: ["psychic", "ghost"],
+  fairy: ["dragon", "dark", "fighting"],
+  steel: ["fairy", "rock"],
 };
 
 export const CRITTERS: ReadonlyArray<Critter> = [

@@ -33,6 +33,9 @@ const KINDS: ReadonlyArray<Kind> = [
   "psychic",
   "fighting",
   "dark",
+  "ghost",
+  "fairy",
+  "steel",
 ];
 const BODIES: ReadonlyArray<Body> = [
   "wolf",
@@ -86,6 +89,18 @@ const PREFIX: Record<Kind, readonly [Array<string>, Array<string>]> = {
   dark: [
     ["Shade", "Gloom", "Murk", "Night", "Dusk", "Grim", "Hollow", "Void"],
     ["Shadow", "Midnight", "Eclipse", "Nightmare", "Abyssal", "Doom"],
+  ],
+  ghost: [
+    ["Wisp", "Boo", "Haunt", "Spook", "Wail", "Spectre", "Phantom", "Shade"],
+    ["Wraith", "Banshee", "Poltergeist", "Revenant", "Ghoul", "Specter"],
+  ],
+  fairy: [
+    ["Pixie", "Sprite", "Glimmer", "Twinkle", "Petal", "Fae", "Moon", "Charm"],
+    ["Enchant", "Faerie", "Starlit", "Moonlit", "Rainbow", "Wish", "Mystic"],
+  ],
+  steel: [
+    ["Iron", "Steel", "Chrome", "Bolt", "Rivet", "Gear", "Blade", "Alloy"],
+    ["Titanium", "Adamant", "Forge", "Mecha", "Armored", "Tungsten"],
   ],
 };
 
@@ -142,6 +157,18 @@ const PALETTE: Record<Kind, {body: Array<number>; accent: Array<number>}> = {
   dark: {
     body: [0x2a2438, 0x1a1a24, 0x3a2a4a, 0x241a2a, 0x2a3040, 0x3a1a2a],
     accent: [0x9a5bff, 0xff3b5c, 0x5fe0ff, 0xffd23a],
+  },
+  ghost: {
+    body: [0x6a7aa8, 0x8a9ac8, 0x4a5a8a, 0x9ab0d8, 0x5a4a8a, 0x7a8ab0],
+    accent: [0x9ad8ff, 0xe0fbff, 0x7affd8, 0xb08aff],
+  },
+  fairy: {
+    body: [0xf0a8d0, 0xd88ae0, 0xffc0e0, 0xc8a0f0, 0xf0b8a8, 0xe090c0],
+    accent: [0xffe6f6, 0xff7ac8, 0xfff2a8, 0xa8f0ff],
+  },
+  steel: {
+    body: [0x8a94a0, 0x6a7480, 0xa0aab4, 0x5a6470, 0x9aa0a8, 0x7a8490],
+    accent: [0x3fd0ff, 0xffd23a, 0xff6a1f, 0xe8f0ff],
   },
 };
 
@@ -218,6 +245,9 @@ const SPECIAL: Record<Kind, {effect: Move["effect"]; icon: string}> = {
   psychic: {effect: "psychic", icon: "🔮"},
   fighting: {effect: "punch", icon: "🥊"},
   dark: {effect: "shadow", icon: "🌑"},
+  ghost: {effect: "ghosts", icon: "👻"},
+  fairy: {effect: "sparkle", icon: "🧚"},
+  steel: {effect: "blades", icon: "⚙️"},
 };
 
 const SPECIAL_NAMES: Record<Kind, readonly [Array<string>, Array<string>]> = {
@@ -269,6 +299,18 @@ const SPECIAL_NAMES: Record<Kind, readonly [Array<string>, Array<string>]> = {
     ["Shadow Spike", "Night Slash", "Gloom Burst", "Dark Pulse", "Void Fang"],
     ["Midnight Doom", "Eclipse", "Nightmare", "Shadow Storm", "Black Hole"],
   ],
+  ghost: [
+    ["Spirit Wail", "Phantom Ball", "Haunt", "Soul Drain", "Ghost Wisp"],
+    ["Ghost Storm", "Poltergeist", "Spirit Army", "Phantom Fury", "Soul Storm"],
+  ],
+  fairy: [
+    ["Pixie Dust", "Moon Glow", "Charm Burst", "Glitter Blast", "Fairy Wind"],
+    ["Fairy Storm", "Moonlight", "Starlight Shower", "Rainbow Burst", "Wish"],
+  ],
+  steel: [
+    ["Steel Blade", "Iron Spin", "Razor Disc", "Metal Burst", "Gear Throw"],
+    ["Iron Storm", "Steel Tornado", "Blade Dance", "Titan Crash", "Sawstorm"],
+  ],
 };
 
 const SHAPE: Record<Body, string> = {
@@ -296,6 +338,9 @@ const NATURE: Record<Kind, string> = {
   psychic: "that can move things with its mind.",
   fighting: "that never backs down from a fight.",
   dark: "that hides in the shadows.",
+  ghost: "that drifts through walls like smoke.",
+  fairy: "that sparkles with fairy magic.",
+  steel: "made of shining armoured steel.",
 };
 
 const HOMES: Record<Kind, Array<string>> = {
@@ -308,6 +353,9 @@ const HOMES: Record<Kind, Array<string>> = {
   psychic: ["the mirror maze", "the glowing tower", "the dream library"],
   fighting: ["the fight club roof", "the old gym", "the boxing ring"],
   dark: ["the dark alleys", "the shadow tunnels", "the haunted station"],
+  ghost: ["the haunted tower", "the old graveyard", "the abandoned mall"],
+  fairy: ["the moonlit garden", "the glowing fountain", "the starry rooftop"],
+  steel: ["the scrapyard", "the robot factory", "the iron bridge"],
 };
 
 const FACTS = [
@@ -587,6 +635,9 @@ export const NEON: Record<Kind, number> = {
   psychic: 0xff5ecf,
   fighting: 0xff3b3b,
   dark: 0xb06bff,
+  ghost: 0x9ad8ff,
+  fairy: 0xff9ad8,
+  steel: 0xe8f0ff,
 };
 
 /**
@@ -633,6 +684,9 @@ const BOSS_TITLES: Record<Kind, string> = {
   psychic: "Master of Minds",
   fighting: "Undefeated Champion",
   dark: "Shadow Lord",
+  ghost: "King of the Haunted",
+  fairy: "Queen of Enchantment",
+  steel: "Iron Colossus",
 };
 
 export const BOSSES: ReadonlyArray<BossDef> = [
