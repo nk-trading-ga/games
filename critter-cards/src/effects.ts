@@ -5,7 +5,14 @@ import type {Sounds} from "./audio";
 import {EFFECTS} from "./config";
 import type {EffectKind, Kind} from "./critters";
 import type {Ranged} from "./moves";
-import {leafMaterial, rockGeometry, rockMaterial, type HeldLight} from "./fx";
+import {
+  energyMaterial,
+  leafMaterial,
+  rockGeometry,
+  rockMaterial,
+  waterMaterial,
+  type HeldLight,
+} from "./fx";
 import type {Stage} from "./stage";
 
 // What every special move looks like. Each one throws something from one
@@ -90,7 +97,9 @@ const spread = (k: number) => (Math.random() * 2 - 1) * k;
 // Shared geometry and materials, made once and kept: effects come and go every
 // turn and there's no reason to rebuild these each time.
 const sphere = new THREE.SphereGeometry(1, 20, 14);
-const hotCore = new THREE.MeshBasicMaterial({color: 0xffffff});
+const hotCore = new THREE.MeshBasicMaterial({
+  color: new THREE.Color(2.5, 2.4, 2.2),
+});
 const water = new THREE.MeshStandardMaterial({
   color: 0x2a7cff,
   transparent: true,
@@ -99,13 +108,9 @@ const water = new THREE.MeshStandardMaterial({
   metalness: 0.1,
   envMapIntensity: 2.2,
 });
-const foam = new THREE.MeshStandardMaterial({
-  color: 0xe8f6ff,
-  roughness: 0.2,
-  transparent: true,
-  opacity: 0.85,
-});
 const ringGeo = new THREE.RingGeometry(0.8, 1, 48);
+const streamMat = waterMaterial();
+const psyEnergy = energyMaterial(0xff5ecf);
 const slashGeo = new THREE.PlaneGeometry(0.05, 0.9);
 const slashCore = new THREE.MeshBasicMaterial({
   color: 0xffffff,
@@ -121,12 +126,6 @@ const slashGlow = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 const psyRing = new THREE.TorusGeometry(1, 0.09, 10, 48);
-const psyMat = new THREE.MeshBasicMaterial({
-  color: 0xff5ecf,
-  transparent: true,
-  depthWrite: false,
-  blending: THREE.AdditiveBlending,
-});
 const fistMat = new THREE.MeshStandardMaterial({
   color: 0xffa030,
   emissive: 0xff5a10,
@@ -167,9 +166,12 @@ const petalMat = new THREE.MeshStandardMaterial({
   roughness: 0.5,
   side: THREE.DoubleSide,
 });
-const boltCore = new THREE.MeshBasicMaterial({color: 0xffffff});
+// Brighter than white: past the bloom's threshold, so it blazes.
+const boltCore = new THREE.MeshBasicMaterial({
+  color: new THREE.Color(3, 3, 3.6),
+});
 const boltGlow = new THREE.MeshBasicMaterial({
-  color: 0x8fc8ff,
+  color: new THREE.Color(0.5, 0.8, 1.8),
   transparent: true,
   opacity: 0.6,
   depthWrite: false,
@@ -187,26 +189,45 @@ export function makeBolt(
   width: number,
   jag = 0.45,
 ): THREE.Group {
-  const points = boltPoints(start, end, jag);
+  const points = boltPoints(start, end, jag, 16);
+  // Forks: real lightning splits, thinner branches spitting off sideways.
+  const branches: Array<Array<THREE.Vector3>> = [];
+  const forks = 2 + Math.floor(Math.random() * 3);
+  for (let k = 0; k < forks; k++) {
+    const i = 3 + Math.floor(Math.random() * (points.length - 6));
+    const from = points[i];
+    const rest = new THREE.Vector3().subVectors(end, from);
+    const tip = from
+      .clone()
+      .addScaledVector(rest, 0.3 + Math.random() * 0.3)
+      .add(new THREE.Vector3(spread(1.4), spread(0.4), spread(1.4)));
+    branches.push(boltPoints(from, tip, jag * 0.6, 7));
+  }
   const core: Array<THREE.BufferGeometry> = [];
   const glow: Array<THREE.BufferGeometry> = [];
   const q = new THREE.Quaternion();
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i];
-    const b = points[i + 1];
-    const d = new THREE.Vector3().subVectors(b, a);
-    const len = d.length();
-    q.setFromUnitVectors(up, d.normalize());
-    const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-    for (const [list, r] of [
-      [core, 0.04 * width],
-      [glow, 0.16 * width],
-    ] as const) {
-      const g = new THREE.CylinderGeometry(r, r, len + r, 6, 1, true);
-      g.applyQuaternion(q);
-      g.translate(mid.x, mid.y, mid.z);
-      list.push(g);
+  const tubes = (line: Array<THREE.Vector3>, w: number) => {
+    for (let i = 0; i < line.length - 1; i++) {
+      const a = line[i];
+      const b = line[i + 1];
+      const d = new THREE.Vector3().subVectors(b, a);
+      const len = d.length();
+      q.setFromUnitVectors(up, d.normalize());
+      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      for (const [list, r] of [
+        [core, 0.035 * w],
+        [glow, 0.15 * w],
+      ] as const) {
+        const g = new THREE.CylinderGeometry(r, r, len + r, 6, 1, true);
+        g.applyQuaternion(q);
+        g.translate(mid.x, mid.y, mid.z);
+        list.push(g);
+      }
     }
+  };
+  tubes(points, width);
+  for (const line of branches) {
+    tubes(line, width * 0.5);
   }
   const group = new THREE.Group();
   const merge = (list: Array<THREE.BufferGeometry>) => {
@@ -218,7 +239,7 @@ export function makeBolt(
   const glowMesh = new THREE.Mesh(merge(glow), boltGlow);
   glowMesh.renderOrder = 4;
   group.add(glowMesh);
-  group.userData.points = points;
+  group.userData.points = [...points, ...branches.flat()];
   return group;
 }
 
@@ -226,16 +247,17 @@ function boltPoints(
   start: THREE.Vector3,
   end: THREE.Vector3,
   jag: number,
+  steps: number,
 ): Array<THREE.Vector3> {
   const points: Array<THREE.Vector3> = [];
-  const steps = 12;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    const j = i === 0 || i === steps ? 0 : jag;
+    // Jagged most in the middle, pinned at both ends.
+    const j = jag * Math.sin(Math.PI * t);
     points.push(
       new THREE.Vector3(
         lerp(start.x, end.x, t) + spread(j),
-        lerp(start.y, end.y, t),
+        lerp(start.y, end.y, t) + spread(j * 0.3),
         lerp(start.z, end.z, t) + spread(j),
       ),
     );
@@ -600,85 +622,129 @@ export class Effects {
       });
   }
 
-  /** Water: glossy jets streaking in, bursting into spray and mist. */
-  private waterJets(shot: Shot): Promise<void> {
+  /**
+   * Water: a real stream, flowing and foaming, pouring out of its mouth onto
+   * the target, spraying and splashing where it hits.
+   */
+  private async waterJets(shot: Shot): Promise<void> {
     const big = shot.big;
     const s = (big ? EFFECTS.superScale : 1) * shot.power;
-    const count = big ? 24 : 10;
+    const streams = big ? 3 : 1;
     const side = new THREE.Vector3()
       .subVectors(shot.to, shot.from)
       .cross(up)
       .normalize();
-    const phase = Array.from({length: count}, () => Math.random() * 6.3);
+    const tubes: Array<THREE.Mesh> = [];
+    const segments = 48;
+    const radial = 12;
+    for (let k = 0; k < streams; k++) {
+      const off = (k - (streams - 1) / 2) * 0.35 * s;
+      const mid = new THREE.Vector3()
+        .addVectors(shot.from, shot.to)
+        .multiplyScalar(0.5)
+        .addScaledVector(side, off)
+        .add(new THREE.Vector3(0, 0.45 * s, 0));
+      const curve = new THREE.QuadraticBezierCurve3(
+        shot.from.clone().addScaledVector(side, off * 0.3),
+        mid,
+        shot.to.clone().addScaledVector(side, off * 0.4),
+      );
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, segments, 0.11 * s, radial, false),
+        streamMat,
+      );
+      tube.geometry.setDrawRange(0, 0);
+      tube.renderOrder = 2;
+      this.stage.scene.add(tube);
+      tubes.push(tube);
+    }
+    const perSeg = radial * 6;
+    const light = this.stage.lights.hold(WATERY.light, 6 * s);
+    light?.move(shot.to);
     this.sounds.play("bubble");
     this.sounds.play("whoosh");
-    return this.volley({
-      count,
-      flight: EFFECTS.flight * 0.8,
-      stagger: EFFECTS.stagger * (big ? 0.4 : 0.6),
-      make: () => {
-        const g = new THREE.Group();
-        g.add(new THREE.Mesh(sphere, water));
-        const tip = new THREE.Mesh(sphere, foam);
-        tip.scale.setScalar(0.55);
-        tip.position.z = 0.55;
-        g.add(tip);
-        // Stretched along its flight: a jet, not a bubble.
-        const r = (0.12 + Math.random() * 0.06) * s;
-        g.scale.set(r, r, r * 3);
-        return g;
-      },
-      path: (t, i, out) => {
-        out.lerpVectors(shot.from, shot.to, t);
-        const wob = Math.sin(t * 6 + phase[i]) * 0.12 * (1 - t) * s;
-        out.addScaledVector(side, wob);
-        out.y += Math.sin(Math.PI * t) * (big ? 0.5 : 0.15);
-      },
-      frame: piece => {
-        piece.lookAt(shot.to);
-        if (Math.random() < 0.6) {
-          this.stage.smoke.emit({
-            at: piece.position,
-            spread: 0.3,
-            life: [0.3, 0.5],
-            size: [0.1 * s, 0.4 * s],
-            color: [0xd8eeff, 0xa8d4ff],
-            alpha: [0.35, 0],
-          });
+    const hit = this.hitter(shot);
+    // Shoots out…
+    await this.clock.tween(
+      0.22,
+      t => {
+        for (const tube of tubes) {
+          tube.geometry.setDrawRange(0, Math.floor(t * segments) * perSeg);
         }
+        this.mist(shot.from, s);
       },
-      land: (at, i) => {
-        this.stage.sparks.burst(at, {
-          color: [0x9cd4ff, 0xffffff, 0x3a8cff],
-          count: 18,
-          speed: 2.8 * s,
-          lift: 2.6,
-          gravity: 7,
-          ttl: 0.6,
-          size: 0.9 * s,
-          spherical: 0.6,
-        });
-        this.stage.smoke.emit({
-          at,
-          count: 3,
-          spread: 1.2 * s,
-          life: [0.4, 0.7],
-          size: [0.3 * s, 1.0 * s],
-          color: [0xffffff, 0xcfe8ff],
-          alpha: [0.5, 0],
-          drag: 2,
-        });
-        if (i % 3 === 0) {
+      Ease.out,
+    );
+    // …pours onto it…
+    let hits = 0;
+    await this.clock.tween(
+      big ? 1.0 : 0.6,
+      t => {
+        this.splash(shot.to, s);
+        this.mist(shot.from, s * 0.6);
+        const due = Math.floor(t * (big ? 6 : 3)) + 1;
+        while (hits < due) {
+          hits++;
           this.sounds.play("hit");
-          this.stage.lights.flash(at, 0x8fd0ff, 5 * s, 0.25);
+          hit();
         }
-        if (i === count - 1) {
-          this.sounds.play(big ? "superHit" : "hit");
-          this.shockwave(at, 0x7fd0ff, s);
-        }
-        this.shakeOnHit(shot);
-        shot.onImpact(i);
       },
+      Ease.linear,
+    );
+    // …and its tail runs out after it.
+    await this.clock.tween(
+      0.2,
+      t => {
+        const from = Math.floor(t * segments) * perSeg;
+        for (const tube of tubes) {
+          tube.geometry.setDrawRange(from, segments * perSeg - from);
+        }
+        this.splash(shot.to, s * 0.6);
+      },
+      Ease.in,
+    );
+    for (const tube of tubes) {
+      this.stage.scene.remove(tube);
+      tube.geometry.dispose();
+    }
+    light?.release();
+    this.shockwave(shot.to, 0x7fd0ff, s);
+    this.sounds.play(big ? "superHit" : "hit");
+  }
+
+  /** Fine spray where water leaves a mouth or a hole. */
+  private mist(at: THREE.Vector3, s: number): void {
+    this.stage.smoke.emit({
+      at,
+      spread: 0.6,
+      life: [0.25, 0.45],
+      size: [0.1 * s, 0.45 * s],
+      color: [0xffffff, 0xcfe8ff],
+      alpha: [0.35, 0],
+    });
+  }
+
+  /** Water hitting something: drops flying, spray and a burst of foam. */
+  private splash(at: THREE.Vector3, s: number): void {
+    this.stage.sparks.burst(at, {
+      color: [0x9cd4ff, 0xffffff, 0x3a8cff],
+      count: 5,
+      speed: 3 * s,
+      lift: 2.4,
+      gravity: 8,
+      ttl: 0.6,
+      size: 0.8 * s,
+      spherical: 0.6,
+    });
+    this.stage.smoke.emit({
+      at,
+      count: 2,
+      spread: 1.4 * s,
+      life: [0.3, 0.6],
+      size: [0.3 * s, 0.9 * s],
+      color: [0xffffff, 0xcfe8ff],
+      alpha: [0.5, 0],
+      drag: 2,
     });
   }
 
@@ -781,20 +847,18 @@ export class Effects {
             ? new THREE.Vector3()
             : new THREE.Vector3(spread(0.5), 0, spread(0.5)),
         );
-      const bolt = makeBolt(
-        new THREE.Vector3(at.x + spread(0.4), 7, at.z + spread(0.4)),
-        at,
-        (big ? 2.2 : 1.5) * shot.power,
-      );
+      const top = new THREE.Vector3(at.x + spread(0.4), 7, at.z + spread(0.4));
+      const width = (big ? 2.2 : 1.5) * shot.power;
+      let bolt = makeBolt(top, at, width);
       this.stage.scene.add(bolt);
       for (const p of bolt.userData.points as Array<THREE.Vector3>) {
         this.stage.glow.emit({
           at: p,
-          count: 3,
+          count: 2,
           jitter: 0.12,
           spread: 0.6,
           life: [0.15, 0.3],
-          size: [0.7, 0.1],
+          size: [0.6, 0.1],
           color: [ZAP.hot, ZAP.edge],
         });
       }
@@ -802,28 +866,104 @@ export class Effects {
       this.stage.lights.flash(at, ZAP.light, 45, 0.35);
       this.stage.flash(big ? 0.9 : 0.5);
       this.shockwave(at, 0xbfe0ff, big ? 1.4 : 1);
+      this.scorch(at);
       this.sounds.play("zap");
       this.sounds.play(big ? "superHit" : "hit");
       this.shakeOnHit(shot);
       shot.onImpact(i);
-      // A flicker or two, the way lightning does.
-      await this.clock.tween(
-        0.32,
-        t => {
-          bolt.visible = Math.floor(t * 7) % 2 === 0;
-        },
-        Ease.linear,
-      );
-      this.stage.scene.remove(bolt);
-      bolt.traverse(o => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-        }
-      });
+      this.arcs(at, 0.6 * shot.power, 0.7);
+      // It strikes again and again down the same path, the way lightning
+      // flickers: each time a fresh jagged shape, the light flashing with it.
+      for (let k = 0; k < 3; k++) {
+        await this.clock.wait(0.07);
+        bolt.visible = false;
+        await this.clock.wait(0.04);
+        this.disposeBolt(bolt);
+        bolt = makeBolt(top, at, width * (1 - k * 0.15));
+        this.stage.scene.add(bolt);
+        this.stage.lights.flash(at, ZAP.light, 30, 0.15);
+      }
+      await this.clock.wait(0.08);
+      this.disposeBolt(bolt);
       if (i < count - 1) {
         await this.clock.wait(0.12);
       }
     }
+  }
+
+  private disposeBolt(bolt: THREE.Group): void {
+    this.stage.scene.remove(bolt);
+    bolt.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+      }
+    });
+  }
+
+  /** Little arcs of electricity crawling over a target that's been struck. */
+  arcs(at: THREE.Vector3, size: number, time: number): void {
+    let left = time;
+    let next = 0;
+    this.clock.every(dt => {
+      left -= dt;
+      next -= dt;
+      if (next <= 0) {
+        next = 0.06;
+        const a = at
+          .clone()
+          .add(new THREE.Vector3(spread(size), spread(size), spread(size)));
+        const b = at
+          .clone()
+          .add(new THREE.Vector3(spread(size), spread(size), spread(size)));
+        const arc = makeBolt(a, b, 0.5, 0.15);
+        this.stage.scene.add(arc);
+        void this.clock.wait(0.05).then(() => this.disposeBolt(arc));
+      }
+      return left <= 0;
+    });
+  }
+
+  /** A shimmering bubble of energy round a target, flaring and fading. */
+  bubbleOf(at: THREE.Vector3, colour: number, size: number, time: number) {
+    const mat = energyMaterial(colour);
+    const ball = new THREE.Mesh(sphere, mat);
+    ball.position.copy(at);
+    this.stage.scene.add(ball);
+    void this.clock
+      .tween(time, t => {
+        ball.scale.setScalar(size * (0.8 + t * 0.4));
+        mat.uniforms.strength.value = 1 - t;
+      })
+      .then(() => {
+        this.stage.scene.remove(ball);
+        mat.dispose();
+      });
+  }
+
+  /** A black scorch mark burned into the floor, fading. */
+  private scorch(at: THREE.Vector3): void {
+    const mark = new THREE.Mesh(
+      new THREE.CircleGeometry(0.6, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x000000,
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+      }),
+    );
+    mark.rotation.x = -Math.PI / 2;
+    // A hair above the floor, which it would otherwise z-fight.
+    mark.position.set(at.x, 0.015, at.z);
+    this.stage.scene.add(mark);
+    void this.clock
+      .tween(2, t => {
+        (mark.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - t);
+      })
+      .then(() => {
+        this.stage.scene.remove(mark);
+        mark.geometry.dispose();
+        (mark.material as THREE.Material).dispose();
+      });
   }
 
   /** Real boulders: lumpy, cracked stone, crashing down in a cloud of dust. */
@@ -924,7 +1064,7 @@ export class Effects {
       flight: EFFECTS.flight * 1.1,
       stagger: EFFECTS.stagger * 1.6,
       make: () => {
-        const ring = new THREE.Mesh(psyRing, psyMat);
+        const ring = new THREE.Mesh(psyRing, psyEnergy);
         ring.renderOrder = 4;
         return ring;
       },
@@ -964,6 +1104,7 @@ export class Effects {
           drag: 2,
         });
         this.stage.lights.flash(at, PSYCHIC.light, 14 * s, 0.35);
+        this.bubbleOf(at, PSYCHIC.light, 0.9 * s, 0.6);
         this.sounds.play(i === count - 1 ? (big ? "superHit" : "hit") : "tap");
         if (i === count - 1) {
           this.shockwave(at, 0xff5ecf, s * 1.2);
@@ -1331,12 +1472,33 @@ export class Effects {
     }
     const light = this.stage.lights.hold(f.light, 16 * s);
     light?.move(new THREE.Vector3(ground.x, 1, ground.z));
+    // Water comes up as a real column of it, foaming as it rises.
+    let column: THREE.Mesh | undefined;
+    const tall = (big ? 4 : 3) * s;
+    if (t.solid === "water") {
+      column = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.LineCurve3(ground, ground.clone().setY(tall)),
+          24,
+          0.32 * s,
+          14,
+          false,
+        ),
+        streamMat,
+      );
+      column.geometry.setDrawRange(0, 0);
+      this.stage.scene.add(column);
+    }
     this.sounds.play(kind === "water" ? "bubble" : "fire");
     const time = big ? 1.2 : 0.8;
     let hits = 0;
     await this.clock.tween(
       time,
       u => {
+        if (column) {
+          const grow = Math.min(1, u * 4);
+          column.geometry.setDrawRange(0, Math.floor(grow * 24) * 14 * 6);
+        }
         if (t.solid === "water") {
           // Water is spray and mist, not light: a white column, and drops.
           this.stage.smoke.emit({
@@ -1347,8 +1509,8 @@ export class Effects {
             spread: 0.8,
             life: [0.4, 0.7],
             size: [0.4 * s, 1.0 * s],
-            color: [0xffffff, 0xbfe0ff],
-            alpha: [0.75, 0],
+            color: [0xd8eeff, 0x9cc8f0],
+            alpha: [0.4, 0],
             gravity: 5,
           });
           this.stage.sparks.burst(ground, {
@@ -1406,6 +1568,10 @@ export class Effects {
       Ease.linear,
     );
     light?.release();
+    if (column) {
+      this.stage.scene.remove(column);
+      column.geometry.dispose();
+    }
     this.explode(new THREE.Vector3(ground.x, 1, ground.z), f, s);
     this.sounds.play(big ? "superHit" : "hit");
   }
@@ -1427,7 +1593,7 @@ export class Effects {
     if (t.solid === "water") {
       wall = new THREE.Mesh(
         new THREE.CylinderGeometry(1, 1, 1, 24, 1, true, 0, Math.PI),
-        water,
+        streamMat,
       );
       this.stage.scene.add(wall);
     }
@@ -1521,12 +1687,7 @@ export class Effects {
     const big = shot.big;
     const s = (big ? EFFECTS.superScale : 1) * shot.power;
     const count = big ? 8 : 4;
-    const mat = new THREE.MeshBasicMaterial({
-      color: f.light,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
+    const mat = energyMaterial(f.light);
     this.sounds.play("whoosh");
     return this.volley({
       count,
@@ -1543,7 +1704,6 @@ export class Effects {
       frame: (piece, t) => {
         piece.lookAt(shot.to);
         piece.scale.setScalar((growing ? 0.2 + t * 0.9 : 0.5) * s);
-        mat.opacity = 1;
       },
       land: (at, i) => {
         this.stage.glow.emit({
@@ -1559,6 +1719,7 @@ export class Effects {
         this.sounds.play(i === count - 1 ? (big ? "superHit" : "hit") : "tap");
         if (i === count - 1) {
           this.shockwave(at, f.light, 1.2 * s);
+          mat.dispose();
         }
         this.shakeOnHit(shot);
         shot.onImpact(i);
@@ -1642,6 +1803,9 @@ export class Effects {
       new THREE.MeshBasicMaterial({color: 0x000000}),
     );
     this.stage.scene.add(hole);
+    // A ring of light bending round its edge.
+    const rim = new THREE.Mesh(sphere, energyMaterial(SHADOW.light));
+    this.stage.scene.add(rim);
     const light = this.stage.lights.hold(SHADOW.light, 12 * s);
     light?.move(c);
     const hit = this.hitter(shot);
@@ -1652,6 +1816,8 @@ export class Effects {
       u => {
         hole.scale.setScalar((0.1 + u * 0.35) * s);
         hole.position.copy(c);
+        rim.scale.setScalar((0.1 + u * 0.35) * s * 1.35);
+        rim.position.copy(c);
         for (let k = 0; k < 5; k++) {
           // Motes appear all round and rush inward.
           const d = new THREE.Vector3(spread(1), spread(1), spread(1))
@@ -1675,8 +1841,9 @@ export class Effects {
       },
       Ease.in,
     );
-    this.stage.scene.remove(hole);
+    this.stage.scene.remove(hole, rim);
     (hole.material as THREE.Material).dispose();
+    (rim.material as THREE.Material).dispose();
     light?.release();
     this.explode(c, SHADOW, 1.4 * s, false);
     this.stage.flash(0.4);
@@ -1700,14 +1867,14 @@ export class Effects {
     );
     const core = new THREE.Mesh(
       new THREE.CylinderGeometry(1, 1, 1, 12, 1, true),
-      new THREE.MeshBasicMaterial({color: 0xffffff}),
+      new THREE.MeshBasicMaterial({color: f.hot}),
     );
     const glow = new THREE.Mesh(
       core.geometry,
       new THREE.MeshBasicMaterial({
         color: f.light,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0.35,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
@@ -1959,16 +2126,7 @@ export class Effects {
   private async crush(shot: Shot, f: Flame): Promise<void> {
     const big = shot.big;
     const s = (big ? EFFECTS.superScale : 1) * shot.power;
-    const ball = new THREE.Mesh(
-      sphere,
-      new THREE.MeshBasicMaterial({
-        color: f.light,
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
+    const ball = new THREE.Mesh(sphere, energyMaterial(f.light));
     ball.position.copy(shot.to);
     this.stage.scene.add(ball);
     const light = this.stage.lights.hold(f.light, 12 * s);

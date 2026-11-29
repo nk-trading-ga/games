@@ -131,6 +131,18 @@ rocks are lumpy boulders with a cracked stone texture and bumps that catch the
 light; water and the dark kind's obsidian spikes are glossy and reflect a soft
 room of light; and lightning lights up the whole roof.
 
+The picture goes through a **bloom** (`BLOOM` in `src/config.ts`): anything
+brighter than white — fire, lightning cores, lasers, magic — spills a haze of
+light round itself, the way a camera sees bright things. Water is a real
+flowing stream (a shader of deep and pale blue swirling along it, foam racing
+with the flow and a bright rim), pouring out of a mouth or rising as a
+geyser's column, spraying and splashing where it lands. Lightning forks into
+branches, strikes again and again down the same path in a new jagged shape
+each time, crawls over its target in little arcs and leaves a scorch mark on
+the roof. Psychic power is energy — see-through in the middle and blazing at
+its edges, with bands of light rippling across it — in its rings, the
+bubble that squeezes a target, and the halo round a black hole.
+
 **Every move does what it is called** (`src/moves.ts` reads the name). Up
 close: a bite snaps giant jaws shut, a punch throws a glowing fist, a kick is a
 spinning kick, a tail swipe turns a full circle, a stomp or a slam leaps high

@@ -475,10 +475,17 @@ export class Card3D {
   private readonly glow: THREE.Sprite;
 
   constructor(face: HTMLCanvasElement, back: HTMLCanvasElement) {
-    const edge = new THREE.MeshBasicMaterial({color: 0xffffff});
+    // A shade under white, so a card lying on the roof doesn't glow.
+    const edge = new THREE.MeshBasicMaterial({color: 0xd8d8d8});
     // Unlit, so the card's colours are exactly the ones drawn on it.
-    const front = new THREE.MeshBasicMaterial({map: texture(face)});
-    const rear = new THREE.MeshBasicMaterial({map: texture(back)});
+    const front = new THREE.MeshBasicMaterial({
+      map: texture(face),
+      color: 0xd8d8d8,
+    });
+    const rear = new THREE.MeshBasicMaterial({
+      map: texture(back),
+      color: 0xd8d8d8,
+    });
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(CARD.width, CARD.height, CARD.thickness),
       [edge, edge, edge, edge, front, rear],

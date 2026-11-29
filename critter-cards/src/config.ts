@@ -270,3 +270,14 @@ export const FUTURE = {
   puff: 15,
   power: 1.15,
 };
+
+export const BLOOM = {
+  /**
+   * How bright, in linear light, something must be before it glows. High,
+   * so only the truly bright glows — fire, lightning, magic — and not a
+   * beast's yellow shell or a card's white edge.
+   */
+  threshold: 0.95,
+  strength: 0.55,
+  radius: 0.4,
+};

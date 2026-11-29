@@ -448,3 +448,85 @@ export function leafMaterial(): THREE.MeshStandardMaterial {
     roughness: 0.55,
   });
 }
+
+/** Seconds, shared by every animated material: the stage moves it on. */
+export const FX_TIME = {value: 0};
+
+const FRESNEL_VERTEX = `
+varying vec3 vN;
+varying vec3 vV;
+varying vec3 vPos;
+varying vec2 vUv;
+void main() {
+  vPos = position;
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vV = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+/**
+ * Energy: see-through in the middle and blazing at the edges, with bands of
+ * light rippling across it — psychic power, a force field, magic.
+ */
+export function energyMaterial(colour: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      color: {value: new THREE.Color(colour)},
+      time: FX_TIME,
+      strength: {value: 1},
+    },
+    vertexShader: FRESNEL_VERTEX,
+    fragmentShader: `
+uniform vec3 color;
+uniform float time;
+uniform float strength;
+varying vec3 vN;
+varying vec3 vV;
+varying vec3 vPos;
+void main() {
+  float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+  float bands = 0.5 + 0.5 * sin(vPos.y * 16.0 + time * 7.0 + sin(vPos.x * 9.0 + time * 3.0) * 2.0);
+  float a = (edge * 0.9 + bands * edge * 0.4 + 0.03) * strength;
+  gl_FragColor = vec4(color * (0.6 + edge * 1.1 + bands * 0.3), clamp(a, 0.0, 1.0));
+}`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
+ * Flowing water, for streams and columns: deep blue and pale blue swirling
+ * along its length, streaks of white foam racing with the flow, and a bright
+ * rim where it curves away, the way light catches the edge of a jet.
+ */
+export function waterMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {time: FX_TIME},
+    vertexShader: FRESNEL_VERTEX,
+    fragmentShader: `
+uniform float time;
+varying vec3 vN;
+varying vec3 vV;
+varying vec2 vUv;
+void main() {
+  float flow = vUv.x * 9.0 - time * 6.0;
+  float n = sin(flow * 3.1 + vUv.y * 12.6) * 0.5
+          + sin(flow * 5.3 - vUv.y * 25.1 + time * 2.0) * 0.3
+          + sin(flow * 1.7 + vUv.y * 6.3) * 0.2;
+  float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+  vec3 deep = vec3(0.01, 0.12, 0.45);
+  vec3 pale = vec3(0.25, 0.6, 1.0);
+  vec3 col = mix(deep, pale, 0.5 + 0.5 * n);
+  col += vec3(0.95) * smoothstep(0.55, 0.95, n) * 0.9;
+  col += vec3(0.6, 0.85, 1.0) * rim * 0.9;
+  gl_FragColor = vec4(col, 0.72 + rim * 0.28);
+}`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}

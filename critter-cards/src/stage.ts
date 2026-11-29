@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import {ParticleBurst} from "../../shared/particles";
-import {ARENA, BOSS, CAMERA, CITY, EFFECTS, STORM} from "./config";
+import {ARENA, BLOOM, BOSS, CAMERA, CITY, EFFECTS, STORM} from "./config";
 import {mulberry} from "./anim";
 import {makeBolt} from "./effects";
-import {Emitter, FxLights} from "./fx";
+import {Emitter, FX_TIME, FxLights} from "./fx";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
+import {EffectComposer} from "three/examples/jsm/postprocessing/EffectComposer.js";
+import {OutputPass} from "three/examples/jsm/postprocessing/OutputPass.js";
+import {RenderPass} from "three/examples/jsm/postprocessing/RenderPass.js";
+import {UnrealBloomPass} from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {outlined} from "./models";
 import {Parts} from "./parts";
 
@@ -38,6 +42,13 @@ export class Stage {
   readonly smoke = new Emitter(700, false);
   /** Lights an attack can carry or flash. */
   readonly lights: FxLights;
+  /**
+   * The picture is drawn through a bloom: anything brighter than the
+   * threshold — fire, lightning, lasers, magic, lit windows — spills a haze of
+   * light round itself, the way a camera sees bright things.
+   */
+  private readonly composer: EffectComposer;
+  private readonly bloom: UnrealBloomPass;
   /** Which way is right on screen, along the ground. */
   readonly screenRight = new THREE.Vector3();
   /** Called as the thunder arrives after each flash, to play its sound. */
@@ -98,6 +109,16 @@ export class Stage {
     this.scene.add(this.moon);
 
     this.lights = new FxLights(this.scene, 4);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      BLOOM.strength,
+      BLOOM.radius,
+      BLOOM.threshold,
+    );
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
     // Something for shiny things — water, obsidian, a fist — to reflect: a
     // soft room of light, turned down for a night scene. Only the attacks'
     // shiny materials use it; the cartoon beasts and the city don't.
@@ -383,6 +404,9 @@ export class Stage {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
+    // Before the first frame the composer may not exist yet.
+    this.composer?.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer?.setSize(w, h);
     const aspect = w / h;
     this.camera.aspect = aspect;
     // Widen the vertical view on a narrow screen until enough fits across.
@@ -514,6 +538,7 @@ export class Stage {
       this.renderer.domElement.height /
       2 /
       Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    FX_TIME.value += dt;
     this.glow.update(dt, scale);
     this.smoke.update(dt, scale);
     this.lights.update(dt);
@@ -535,6 +560,6 @@ export class Stage {
   }
 
   render(): void {
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 }
