@@ -4,6 +4,7 @@ import {
   PATTERN,
   SPECIES,
   atForm,
+  cardNumber,
   rarityOf,
   type Body,
   type Critter,
@@ -12,7 +13,7 @@ import {
   type Look,
   type Move,
 } from "./critters";
-import {DEX, FORM_HIT, FORM_PUFF} from "./config";
+import {DEX, FORM_HIT, FORM_PUFF, FUTURE} from "./config";
 import {mulberry} from "./anim";
 
 // The thousand cards. Five starters are drawn by hand in critters.ts; the rest
@@ -531,6 +532,9 @@ export const CARD_COUNT = DEX.species * 3 + 1;
 
 /** The beast on card number n, from 1 to CARD_COUNT. */
 export function cardByNumber(n: number): Critter {
+  if (n > FUTURE.offset) {
+    return futurize(cardByNumber(n - FUTURE.offset));
+  }
   if (n >= CARD_COUNT) {
     return SPECIES[SPECIES.length - 1];
   }
@@ -564,10 +568,52 @@ export function randomCard(odds: ReadonlyArray<number>): number {
 export function statsOf(critter: Critter): {puff: number; power: number} {
   const tier = Math.min(critter.tier, 4);
   const form = Math.min(critter.form, 2);
+  const boost = critter.future ? FUTURE.power : 1;
   return {
-    puff: (FORM_PUFF[form] ?? 100) + tier * 10,
-    power: Math.round((FORM_HIT[form] ?? 1) * (1 + tier * 0.08) * 100),
+    puff:
+      (FORM_PUFF[form] ?? 100) + tier * 10 + (critter.future ? FUTURE.puff : 0),
+    power: Math.round((FORM_HIT[form] ?? 1) * (1 + tier * 0.08) * boost * 100),
   };
+}
+
+/** The neon each kind glows with, on a futuristic beast and its card. */
+export const NEON: Record<Kind, number> = {
+  fire: 0xff6a1f,
+  water: 0x3fd0ff,
+  leaf: 0x5aff7a,
+  spark: 0xfff23a,
+  rock: 0xffa040,
+  dragon: 0x9a5bff,
+  psychic: 0xff5ecf,
+  fighting: 0xff3b3b,
+  dark: 0xb06bff,
+};
+
+/**
+ * The futuristic version of a beast: a robot of chrome and neon, called
+ * Cyber-whatever, whose special moves are lasers.
+ */
+export function futurize(c: Critter): Critter {
+  if (c.future) {
+    return c;
+  }
+  return {
+    ...c,
+    future: true,
+    name: `Cyber ${c.name}`,
+    blurb: `A robot beast from the future. ${c.blurb}`,
+    home: "the far future",
+    moves: [
+      c.moves[0],
+      {...c.moves[1], name: "Laser Blast", icon: "🔫"},
+      {...c.moves[2], name: "Mega Laser", icon: "⭐"},
+    ],
+  };
+}
+
+/** The number a beast is kept under in the save: futuristic ones apart. */
+export function cardId(c: Critter): number {
+  return cardNumber(c) + (c.future ? FUTURE.offset : 0);
 }
 
 /** The boss fights, in order: one giant for each kind, then the king. */

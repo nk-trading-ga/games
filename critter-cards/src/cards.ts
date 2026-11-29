@@ -11,6 +11,8 @@ import {
   type Critter,
 } from "./critters";
 import {buildCritter} from "./models";
+import {NEON} from "./dex";
+import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
 
 // The cards: their art, drawn on a canvas and used twice — as the picture on
 // the screens, and as the face of the 3D card a beast jumps out of. There are a
@@ -68,6 +70,10 @@ function portrait(critter: Critter): HTMLCanvasElement {
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
     camera.position.set(1.9, 2.0, 4.4);
     camera.lookAt(0, 1.0, 0.1);
+    // Something for a futuristic beast's chrome to reflect.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
     portraitRig = {renderer, scene, camera};
   }
   const {renderer, scene, camera} = portraitRig;
@@ -95,7 +101,7 @@ function portrait(critter: Critter): HTMLCanvasElement {
 
 /** Which card art goes with a beast in a form. */
 export function cardKey(critter: Critter): string {
-  return `${critter.id}:${critter.form}`;
+  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}`;
 }
 
 function roundRect(
@@ -141,7 +147,16 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   const mega = critter.form === 2;
   // The edge says how rare it is at a glance: white, then gold for a Mega or
   // a Legendary, and a shimmer for the one Mythic card.
-  if (rarity >= 4) {
+  const future = critter.future === true;
+  const neon = css(NEON[critter.kind]);
+  if (future) {
+    // Futuristic: a rainbow holographic edge round dark brushed metal.
+    const edge = g.createLinearGradient(0, 0, W, H);
+    ["#3fd0ff", "#9a5bff", "#ff5ecf", "#ffd23a", "#5aff7a", "#3fd0ff"].forEach(
+      (c, i, all) => edge.addColorStop(i / (all.length - 1), c),
+    );
+    g.fillStyle = edge;
+  } else if (rarity >= 4) {
     const edge = g.createLinearGradient(0, 0, W, H);
     edge.addColorStop(0, "#ff5ecf");
     edge.addColorStop(0.5, "#9a5bff");
@@ -152,9 +167,34 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   }
   roundRect(g, 0, 0, W, H, 22);
   g.fill();
-  g.fillStyle = css(critter.colour);
+  if (future) {
+    const metal = g.createLinearGradient(0, 0, 0, H);
+    metal.addColorStop(0, "#2a3442");
+    metal.addColorStop(0.5, "#151b24");
+    metal.addColorStop(1, "#2a3442");
+    g.fillStyle = metal;
+  } else {
+    g.fillStyle = css(critter.colour);
+  }
   roundRect(g, 10, 10, W - 20, H - 20, 16);
   g.fill();
+  if (future) {
+    // Circuit lines etched into the metal, glowing faintly.
+    g.strokeStyle = neon;
+    g.globalAlpha = 0.35;
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) {
+      const y = 20 + i * 48;
+      g.beginPath();
+      g.moveTo(14, y);
+      g.lineTo(40 + (i % 3) * 20, y);
+      g.lineTo(52 + (i % 3) * 20, y + 12);
+      g.moveTo(W - 14, y + 20);
+      g.lineTo(W - 46 - (i % 2) * 18, y + 20);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
 
   // Name along the top, and its kind in a circle at the right. Long names
   // shrink until they fit beside the badge.
@@ -187,7 +227,12 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   g.fillStyle = RARITY_COLOUR[rarity];
   g.strokeStyle = "rgba(0,0,0,0.6)";
   g.lineWidth = 3;
-  const stars = `${RARITY_STARS[rarity]} ${RARITY[rarity]}`;
+  const stars = future
+    ? `${RARITY_STARS[rarity]} Futuristic`
+    : `${RARITY_STARS[rarity]} ${RARITY[rarity]}`;
+  if (future) {
+    g.fillStyle = "#3fd0ff";
+  }
   g.strokeText(stars, 34 + nw, 63);
   g.fillText(stars, 34 + nw, 63);
 
@@ -204,24 +249,72 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
     wy + wh * 0.55,
     ww * 0.7,
   );
-  glow.addColorStop(0, css(critter.light));
-  glow.addColorStop(1, "#2a2030");
+  glow.addColorStop(0, future ? "#203a50" : css(critter.light));
+  glow.addColorStop(1, future ? "#05080c" : "#2a2030");
   g.fillStyle = glow;
   roundRect(g, wx, wy, ww, wh, 12);
   g.fill();
+  if (future) {
+    // A glowing grid behind the beast, like a hologram's stage.
+    g.save();
+    roundRect(g, wx, wy, ww, wh, 12);
+    g.clip();
+    g.strokeStyle = neon;
+    g.globalAlpha = 0.3;
+    g.lineWidth = 1;
+    for (let x = wx; x < wx + ww; x += 18) {
+      g.beginPath();
+      g.moveTo(x, wy);
+      g.lineTo(x, wy + wh);
+      g.stroke();
+    }
+    for (let y = wy; y < wy + wh; y += 18) {
+      g.beginPath();
+      g.moveTo(wx, y);
+      g.lineTo(wx + ww, y);
+      g.stroke();
+    }
+    g.restore();
+  }
   g.save();
   roundRect(g, wx, wy, ww, wh, 12);
   g.clip();
   const size = wh * 1.1;
   g.drawImage(picture, W / 2 - size / 2, wy - wh * 0.06, size, size);
   g.restore();
-  g.strokeStyle = mega ? "#ffd23a" : "rgba(255,255,255,0.9)";
+  g.strokeStyle = future ? neon : mega ? "#ffd23a" : "rgba(255,255,255,0.9)";
   g.lineWidth = 4;
   roundRect(g, wx, wy, ww, wh, 12);
   g.stroke();
+  if (future) {
+    // A rainbow sheen across the whole card, the way a holo card shimmers.
+    const sheen = g.createLinearGradient(0, 0, W, H);
+    sheen.addColorStop(0.2, "rgba(255,255,255,0)");
+    sheen.addColorStop(0.4, "rgba(63,208,255,0.18)");
+    sheen.addColorStop(0.5, "rgba(255,94,207,0.2)");
+    sheen.addColorStop(0.6, "rgba(255,210,58,0.18)");
+    sheen.addColorStop(0.8, "rgba(255,255,255,0)");
+    g.fillStyle = sheen;
+    roundRect(g, 10, 10, W - 20, H - 20, 16);
+    g.fill();
+  }
 
-  // A banner across the bottom of the picture for an evolved or Mega form.
-  if (critter.form > 0 && rarity < 4) {
+  // A banner across the bottom of the picture: futuristic, or a later form.
+  if (future) {
+    g.fillStyle = "#05080c";
+    roundRect(g, W / 2 - 78, wy + wh - 28, 156, 24, 12);
+    g.fill();
+    g.strokeStyle = neon;
+    g.lineWidth = 2;
+    g.stroke();
+    g.fillStyle = neon;
+    g.font = `bold 15px ${FONT}`;
+    g.textAlign = "center";
+    const tag =
+      critter.form > 0 ? ` ${FORM_NAME[critter.form].toUpperCase()}` : "";
+    g.fillText(`🤖 FUTURISTIC${tag}`, W / 2, wy + wh - 15);
+    g.textAlign = "left";
+  } else if (critter.form > 0 && rarity < 4) {
     const label = FORM_NAME[critter.form].toUpperCase();
     g.fillStyle = mega ? "#ffd23a" : "#ffffff";
     roundRect(g, W / 2 - 62, wy + wh - 28, 124, 24, 12);

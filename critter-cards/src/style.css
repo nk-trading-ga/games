@@ -1210,3 +1210,35 @@ body {
   grid-column: 1 / -1;
   min-height: 80px;
 }
+
+/* ---- futuristic cards --------------------------------------------------- */
+
+.flip.flipped.rarity-future {
+  box-shadow:
+    0 0 26px 8px #3fd0ff,
+    0 0 50px 12px rgba(255, 94, 207, 0.6);
+  animation:
+    deal 400ms ease-out backwards,
+    holo 2s linear infinite 600ms;
+}
+
+@keyframes holo {
+  0%,
+  100% {
+    filter: hue-rotate(0deg) brightness(1);
+  }
+  50% {
+    filter: hue-rotate(40deg) brightness(1.15);
+  }
+}
+
+.slot-robot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(5, 8, 12, 0.85);
+  border: 1px solid #3fd0ff;
+  font-size: 14px;
+  padding: 1px 5px;
+  border-radius: 999px;
+}

@@ -21,7 +21,7 @@ import {
   type Critter,
   type Move,
 } from "./critters";
-import {statsOf} from "./dex";
+import {NEON, futurize, statsOf} from "./dex";
 import {isHeavy, reactionOf, styleOf, type Melee, type Reaction} from "./moves";
 import {Effects} from "./effects";
 import {buildCritter, type CritterModel} from "./models";
@@ -387,6 +387,23 @@ export class Battle {
       }
     }
 
+    // A futuristic beast's rocket boosters, always burning.
+    if (f.out && f.model.boosters.length) {
+      f.model.group.updateWorldMatrix(true, false);
+      for (const b of f.model.boosters) {
+        const at = b.clone().applyMatrix4(f.model.group.matrixWorld);
+        this.stage.glow.emit({
+          at,
+          count: 2,
+          spread: 0.4,
+          life: [0.12, 0.22],
+          size: [0.22 * f.bigness, 0.02],
+          color: [0xffffff, NEON[f.critter.kind]],
+          alpha: [0.7, 0],
+          gravity: 2,
+        });
+      }
+    }
     const k = f.bigness;
     f.model.group.scale.set(sx * k, sy * k, sz * k);
     f.model.group.rotation.set(rx, ry, rz);
@@ -661,7 +678,10 @@ export class Battle {
     // What it does is read from what it's called: see moves.ts; and how the
     // target reacts depends on what hit it.
     const style = styleOf(move);
-    const reaction = reactionOf(style, attacker.critter.kind);
+    const reaction =
+      attacker.critter.future && move.power !== "tackle"
+        ? "shock"
+        : reactionOf(style, attacker.critter.kind);
     let landed = false;
     const onImpact = () => {
       let heavy = false;
@@ -690,7 +710,13 @@ export class Battle {
         power: this.size(attacker),
         onImpact,
       };
-      if (style.ranged === "volley") {
+      if (attacker.critter.future) {
+        // A robot from the future fires lasers instead.
+        const neon = NEON[attacker.critter.kind];
+        await (big
+          ? this.effects.megaLaser(shot, neon)
+          : this.effects.laser(shot, neon));
+      } else if (style.ranged === "volley") {
         await this.effects.play(move.effect, shot);
       } else {
         await this.effects.styled(style.ranged, attacker.critter.kind, shot);
@@ -1122,7 +1148,8 @@ export class Battle {
   async evolve(form: number): Promise<void> {
     const f = this.player;
     const before = f.critter;
-    const next = atForm(before, form);
+    const plain = atForm(before, form);
+    const next = before.future ? futurize(plain) : plain;
     const mega = form === 2;
     this.ui.say(
       mega

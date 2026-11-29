@@ -3,7 +3,7 @@ import {Clock} from "./anim";
 import {Sounds} from "./audio";
 import {Battle, type BossFight, type Trainer} from "./battle";
 import {CardArt} from "./cards";
-import {BATTLE, BOSS, EVOLVE, HUNT, PACKS} from "./config";
+import {BATTLE, BOSS, EVOLVE, FUTURE, HUNT, PACKS} from "./config";
 import {
   CRITTERS,
   SPECIES,
@@ -12,7 +12,14 @@ import {
   critterById,
   type Critter,
 } from "./critters";
-import {BOSSES, cardByNumber, randomCard, statsOf} from "./dex";
+import {
+  BOSSES,
+  cardByNumber,
+  cardId,
+  futurize,
+  randomCard,
+  statsOf,
+} from "./dex";
 import {Menu} from "./menu";
 import {load, save, type SaveData} from "./save";
 import {Stage} from "./stage";
@@ -134,7 +141,11 @@ class Game {
     const cards = [];
     for (let i = 0; i < PACKS.cards; i++) {
       const lucky = i === PACKS.cards - 1;
-      const n = randomCard(lucky ? PACKS.luckyOdds : PACKS.odds);
+      let n = randomCard(lucky ? PACKS.luckyOdds : PACKS.odds);
+      // Now and then, a futuristic one: a robot from the future.
+      if (Math.random() < (lucky ? FUTURE.luckyChance : FUTURE.packChance)) {
+        n += FUTURE.offset;
+      }
       cards.push({n, isNew: this.own(n)});
     }
     save(this.data);
@@ -162,8 +173,9 @@ class Game {
     }
     const before = mine.name;
     await battle.evolve(form);
-    const evolved = atForm(mine, form);
-    const n = cardNumber(evolved);
+    const plain = atForm(mine, form);
+    const evolved = mine.future ? futurize(plain) : plain;
+    const n = cardId(evolved);
     this.own(n);
     this.data.active = n;
     save(this.data);
@@ -393,7 +405,10 @@ class Game {
   /** Out into the city after a wild beast, to catch it. */
   private async hunt(): Promise<void> {
     for (;;) {
-      const n = randomCard(HUNT.odds);
+      let n = randomCard(HUNT.odds);
+      if (Math.random() < FUTURE.huntChance) {
+        n += FUTURE.offset;
+      }
       const wild = cardByNumber(n);
       const trainer: Trainer = {
         name: "Wild",

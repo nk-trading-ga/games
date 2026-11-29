@@ -110,6 +110,11 @@ export interface Critter {
   extras: number;
   /** Its PATTERN. */
   pattern: number;
+  /**
+   * A futuristic version: a robot beast of chrome and neon, with lasers. Any
+   * card can turn up futuristic, rarely; see `futurize` in dex.ts.
+   */
+  future?: boolean;
   /** Stretch: how wide and tall it is next to the plain body plan. */
   shape: {wide: number; tall: number};
   /** 0 common, 1 rare, 2 epic: how rare its first form is. */

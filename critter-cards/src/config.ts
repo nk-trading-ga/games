@@ -255,3 +255,18 @@ export const LIVELY = {
   slowScale: 0.22,
   slowTime: 0.55,
 };
+
+export const FUTURE = {
+  /**
+   * A futuristic card's number is its plain card's plus this, so the save
+   * keeps them apart without a second list: #12 futuristic is 10012.
+   */
+  offset: 10000,
+  /** How often a card turns up futuristic: in a pack, its lucky card, a hunt. */
+  packChance: 0.04,
+  luckyChance: 0.1,
+  huntChance: 0.06,
+  /** A little stronger than the plain one: more puff, harder hits. */
+  puff: 15,
+  power: 1.15,
+};

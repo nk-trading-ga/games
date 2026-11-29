@@ -2230,4 +2230,76 @@ export class Effects {
       spherical: 0.5,
     });
   }
+
+  // ---- futuristic: lasers ------------------------------------------------
+
+  /** A rapid stream of laser bolts in the beast's neon. */
+  laser(shot: Shot, neon: number): Promise<void> {
+    const big = shot.big;
+    const s = shot.power;
+    const count = big ? 14 : 7;
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: neon,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const ends = Array.from({length: count}, () =>
+      shot.to
+        .clone()
+        .add(new THREE.Vector3(spread(0.25), spread(0.25), spread(0.25))),
+    );
+    return this.volley({
+      count,
+      flight: 0.22,
+      stagger: 0.07,
+      make: () => {
+        const g = new THREE.Group();
+        const core = new THREE.Mesh(sphere, hotCore);
+        core.scale.set(0.03 * s, 0.03 * s, 0.4 * s);
+        const glow = new THREE.Mesh(sphere, glowMat);
+        glow.scale.set(0.09 * s, 0.09 * s, 0.55 * s);
+        glow.renderOrder = 4;
+        g.add(core, glow);
+        this.sounds.play("tap");
+        return g;
+      },
+      path: (t, i, out) => {
+        out.lerpVectors(shot.from, ends[i], t);
+      },
+      frame: (piece, _t, _dt, i) => {
+        piece.lookAt(ends[i]);
+      },
+      land: (at, i) => {
+        this.stage.glow.emit({
+          at,
+          count: 10,
+          spread: 2 * s,
+          life: [0.1, 0.25],
+          size: [0.3 * s, 0.02],
+          color: [0xffffff, neon],
+          drag: 3,
+        });
+        this.stage.lights.flash(at, neon, 8 * s, 0.15);
+        if (i % 2 === 0) {
+          this.sounds.play("hit");
+        }
+        if (i === count - 1) {
+          this.shockwave(at, neon, s);
+          glowMat.dispose();
+        }
+        this.shakeOnHit(shot);
+        shot.onImpact(i);
+      },
+    });
+  }
+
+  /** The Mega Laser: one huge blazing beam in the beast's neon. */
+  megaLaser(shot: Shot, neon: number): Promise<void> {
+    return this.beam(
+      {...shot, big: true},
+      {hot: 0xffffff, edge: neon, light: neon},
+    );
+  }
 }

@@ -89,6 +89,23 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Futuristic cards 🤖
+
+Any card can turn up **futuristic**, rarely: 4 in 100 cards in a booster pack,
+10 in 100 for the lucky last card, and 6 in 100 wild beasts in a hunt
+(`FUTURE` in `src/config.ts`). A futuristic beast is a robot version of the
+plain one — Cyber Blazefang — made of polished chrome that reflects the city,
+with a glowing visor, an antenna, neon rings round its body and two rocket
+boosters always burning. Its special move is a stream of **laser** bolts and
+its super move is a **Mega Laser**, in its kind's neon, and it is a little
+stronger. Its card is dark metal etched with glowing circuits, a hologram grid
+behind the picture, a rainbow holographic edge and sheen, and a FUTURISTIC
+banner; it glows and shimmers when it comes out of a pack.
+
+In the save, a futuristic card is kept under its plain number plus 10,000, so
+the book can show it in its plain card's place (with a 🤖) and count it apart.
+It stays futuristic when it evolves.
+
 ## Kinds
 
 Nine kinds, each with its own special move:

@@ -10,6 +10,7 @@ import {
   type V3,
 } from "./parts";
 import {NEW_ANCHORS, NEW_BUILDERS, type Anchors} from "./bodies";
+import {NEON} from "./dex";
 
 // Every critter is built here out of spheres, cones and cylinders, each painted
 // one colour, then merged into one geometry: one draw call per critter, plus
@@ -756,7 +757,9 @@ export interface CritterModel {
   /** The two meshes, grouped. Animate this, not whatever it is added to. */
   group: THREE.Group;
   /** Its own material, so flashing one critter white leaves the other alone. */
-  material: THREE.MeshToonMaterial;
+  material: THREE.MeshToonMaterial | THREE.MeshStandardMaterial;
+  /** Where a futuristic beast's rocket boosters fire from, in its own space. */
+  boosters: Array<THREE.Vector3>;
 }
 
 /** A number from 0 to 1 that is always the same for this beast and `k`. */
@@ -819,24 +822,117 @@ function addPattern(p: Parts, c: Critter): void {
   }
 }
 
+/**
+ * The robot parts of a futuristic beast. The metal ones (booster casings)
+ * join its body; the neon ones (a visor, rings, an antenna tip, the booster
+ * nozzles) are drawn glowing, apart. Returns where the boosters fire from.
+ */
+function addCyber(body: Parts, neon: Parts, c: Critter): Array<THREE.Vector3> {
+  const a = ANCHORS[c.body];
+  const glow = NEON[c.kind];
+  const metal = 0x9aa4b0;
+  const [bx, by, bz] = a.brow;
+  neon.add(new THREE.BoxGeometry(0.4, 0.07, 0.08), glow, [bx, by, bz + 0.02]);
+  const [hx, hy, hz] = a.head;
+  body.rod(metal, [hx + 0.08, hy + 0.15, hz], 0.015, 0.32);
+  neon.ball(glow, [hx + 0.08, hy + 0.33, hz], 0.045);
+  const {
+    c: [cx, cy, cz],
+    r: [rx, ry, rz],
+  } = a.torso;
+  const upright = ry > rz;
+  for (const f of [-0.3, 0.25]) {
+    const k = Math.sqrt(1 - f * f) * 1.03;
+    if (upright) {
+      neon.add(
+        new THREE.TorusGeometry(1, 0.04, 6, 32),
+        glow,
+        [cx, cy + f * ry, cz],
+        [rx * k, rz * k, 0.4],
+        [Math.PI / 2, 0, 0],
+      );
+    } else {
+      neon.add(
+        new THREE.TorusGeometry(1, 0.04, 6, 32),
+        glow,
+        [cx, cy, cz + f * rz],
+        [rx * k, ry * k, 0.4],
+      );
+    }
+  }
+  const boosters: Array<THREE.Vector3> = [];
+  for (const s of [-1, 1]) {
+    const at: V3 = [cx + s * rx * 0.45, cy + ry * 0.3, cz - rz * 0.95];
+    body.add(
+      new THREE.CylinderGeometry(0.1, 0.07, 0.36, 12),
+      metal,
+      at,
+      [1, 1, 1],
+      [Math.PI / 2, 0, 0],
+    );
+    const end: V3 = [at[0], at[1], at[2] - 0.19];
+    neon.add(new THREE.TorusGeometry(0.075, 0.025, 6, 16), glow, end);
+    boosters.push(new THREE.Vector3(end[0], end[1], end[2] - 0.05));
+  }
+  return boosters;
+}
+
+/** Chrome: each colour mostly greyed and brightened, keeping a hint of it. */
+function chromed(g: THREE.BufferGeometry): void {
+  const col = g.attributes.color;
+  for (let i = 0; i < col.count; i++) {
+    const r = col.getX(i);
+    const gg = col.getY(i);
+    const b = col.getZ(i);
+    const lum = 0.3 * r + 0.59 * gg + 0.11 * b;
+    const grey = Math.min(1, lum * 0.9 + 0.25);
+    col.setXYZ(
+      i,
+      grey + (r - grey) * 0.35,
+      grey + (gg - grey) * 0.35,
+      grey + (b - grey) * 0.35,
+    );
+  }
+}
+
 export function buildCritter(c: Critter): CritterModel {
   const parts = new Parts();
   BUILDERS[c.body](parts, c);
   addPattern(parts, c);
   addExtras(parts, c);
+  const neon = new Parts();
+  const boosters = c.future ? addCyber(parts, neon, c) : [];
   const geometry = parts.build();
   // Each form is bigger than the last, still standing on y = 0; and each
   // species is stretched its own way, wider or taller than its body plan.
   const grow = (FORM_SCALE[c.form] ?? 1) * (c.tier >= 4 ? 1.25 : 1);
-  geometry.scale(
+  const stretch = new THREE.Vector3(
     grow * c.shape.wide,
     grow * c.shape.tall,
     grow * (0.5 + c.shape.wide / 2),
   );
+  geometry.scale(stretch.x, stretch.y, stretch.z);
   geometry.computeBoundingSphere();
-  const material = toonMaterial();
   const group = new THREE.Group();
+  if (!c.future) {
+    const material = toonMaterial();
+    group.add(new THREE.Mesh(geometry, material));
+    group.add(new THREE.Mesh(geometry, outline()));
+    return {group, material, boosters};
+  }
+  // Futuristic: polished metal that reflects the city, with neon glowing on it.
+  chromed(geometry);
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    metalness: 0.85,
+    roughness: 0.25,
+  });
   group.add(new THREE.Mesh(geometry, material));
   group.add(new THREE.Mesh(geometry, outline()));
-  return {group, material};
+  const lights = neon.build();
+  lights.scale(stretch.x, stretch.y, stretch.z);
+  group.add(
+    new THREE.Mesh(lights, new THREE.MeshBasicMaterial({vertexColors: true})),
+  );
+  return {group, material, boosters: boosters.map(b => b.multiply(stretch))};
 }

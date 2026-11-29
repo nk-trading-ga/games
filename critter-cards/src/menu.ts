@@ -9,7 +9,8 @@ import {
   rarityOf,
   type Critter,
 } from "./critters";
-import {BOSSES, CARD_COUNT, cardByNumber, statsOf} from "./dex";
+import {BOSSES, CARD_COUNT, cardByNumber, cardId, statsOf} from "./dex";
+import {FUTURE} from "./config";
 
 // The screens between fights: home, booster packs, the card book, and a
 // card's details.
@@ -90,7 +91,7 @@ export class Menu {
     img.src = this.art.url(mine);
     img.alt = mine.name;
     el("div", "home-caption", side, `Your beast: ${mine.name}`);
-    const owned = Object.keys(c.owned).length;
+    const owned = Object.keys(c.owned).filter(n => +n <= CARD_COUNT).length;
     return new Promise(resolve => {
       const buttons = el("div", "home-buttons", row);
       const go = (choice: HomeChoice) => () => {
@@ -195,7 +196,11 @@ export class Menu {
         cards.forEach(({n, isNew}, i) => {
           const critter = cardByNumber(n);
           const rarity = rarityOf(critter);
-          const card = el("button", `flip rarity-${rarity}`, row);
+          const card = el(
+            "button",
+            `flip rarity-${critter.future ? "future" : rarity}`,
+            row,
+          );
           card.style.animationDelay = `${i * 90}ms`;
           const inner = el("div", "flip-inner", card);
           const back = el("img", "flip-back", inner);
@@ -353,8 +358,15 @@ export class Menu {
           this.hide();
           resolve();
         });
-        const found = Object.keys(c.owned).length;
-        el("h2", "screen-title", s, `My Cards  ${found} / ${CARD_COUNT}`);
+        const ids = Object.keys(c.owned).map(Number);
+        const found = ids.filter(n => n <= CARD_COUNT).length;
+        const robots = ids.length - found;
+        el(
+          "h2",
+          "screen-title",
+          s,
+          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}`,
+        );
         const numbers = onlyMine
           ? Object.keys(c.owned)
               .map(Number)
@@ -378,7 +390,15 @@ export class Menu {
         // Owned cards are drawn one a frame, so a page appears at once and
         // fills in, rather than freezing while twenty cards are drawn.
         const todo: Array<() => void> = [];
-        for (const n of slots) {
+        for (const slotN of slots) {
+          // A futuristic card you have shows in its plain card's place, if
+          // you haven't got the plain one.
+          const robot =
+            slotN <= CARD_COUNT && (c.owned[slotN + FUTURE.offset] ?? 0) > 0;
+          const n =
+            (c.owned[slotN] ?? 0) === 0 && robot
+              ? slotN + FUTURE.offset
+              : slotN;
           const count = c.owned[n] ?? 0;
           if (count === 0) {
             const slot = el("div", "slot slot-empty", grid);
@@ -394,6 +414,9 @@ export class Menu {
           }
           if (count > 1) {
             el("span", "slot-count", slot, `×${count}`);
+          }
+          if (robot || n > FUTURE.offset) {
+            el("span", "slot-robot", slot, "🤖");
           }
           const critter = cardByNumber(n);
           todo.push(() => {
@@ -444,14 +467,14 @@ export class Menu {
       img.src = this.art.url(critter);
       img.alt = critter.name;
       const info = el("div", "detail-info", box);
-      const n = cardNumber(critter);
+      const n = cardId(critter);
       const rarity = rarityOf(critter);
       el("h2", "detail-name", info, critter.name);
       const stars = el(
         "div",
         "detail-rarity",
         info,
-        `#${n} · ${RARITY_STARS[rarity]} ${RARITY[rarity]}`,
+        `#${cardNumber(critter)} · ${RARITY_STARS[rarity]} ${critter.future ? "🤖 Futuristic" : RARITY[rarity]}`,
       );
       stars.style.color = RARITY_COLOUR[rarity];
       const stats = statsOf(critter);
