@@ -71,6 +71,11 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
   `src/config.ts`.
 - **⚔️ Fight Trainers** — the four fights. Each win gives a booster pack and 2
   Critter Balls; beating all four gives 3 more packs.
+  Bosses are hard on purpose: it takes a Mega beast, and an enraged boss
+  sometimes attacks twice in one turn. Win **3 boss battles in a row** for a
+  **📦 booster box** — 8 booster packs and 5 bonus cards, the first Legendary or
+  better and one of them futuristic (`BOX` in `src/config.ts`). Losing a boss
+  battle starts the streak again; the boss screen shows it as three flames.
 - **👫 2 Players** — two people on one iPad. Each picks a beast from the
   cards on it, a coin toss says who goes first, and they take turns tapping
   their moves; a bubble over the moves says whose turn it is, blue for
@@ -252,7 +257,7 @@ src/
   anim.ts      a clock whose waits and tweens are promises
   ui.ts        pick screen, puff panels, moves, popups, result card
   audio.ts     every sound synthesised with Web Audio
-  save.ts      cards owned, packs, balls, fighter, wins, bosses, trophies
+  save.ts      cards owned, packs, boxes, balls, fighter, wins, bosses, streak
 ```
 
 There are no model, texture or sound files. The card art is drawn at start-up,

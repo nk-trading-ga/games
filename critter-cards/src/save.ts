@@ -16,6 +16,10 @@ export interface SaveData {
   trophies: number;
   /** Bosses beaten, in order. */
   bosses: number;
+  /** Boss fights won in a row since the last one lost. */
+  bossStreak: number;
+  /** Booster boxes waiting to be opened. */
+  boxes: number;
   muted: boolean;
   /** The starter picked, from before there was a card book. */
   picked?: string;
@@ -30,6 +34,8 @@ function blank(): SaveData {
     wins: {},
     trophies: 0,
     bosses: 0,
+    bossStreak: 0,
+    boxes: 0,
     muted: false,
   };
 }
@@ -53,6 +59,8 @@ export function load(): SaveData {
         wins: record<number>(d.wins),
         trophies: num(d.trophies),
         bosses: num(d.bosses),
+        bossStreak: num(d.bossStreak),
+        boxes: num(d.boxes),
         muted: d.muted === true,
         picked: typeof d.picked === "string" ? d.picked : undefined,
       };

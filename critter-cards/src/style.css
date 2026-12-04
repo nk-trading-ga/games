@@ -1242,3 +1242,103 @@ body {
   padding: 1px 5px;
   border-radius: 999px;
 }
+
+/* ---- booster boxes ------------------------------------------------------- */
+
+.box {
+  position: relative;
+  width: clamp(220px, 34vw, 320px);
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.4) 45%,
+      transparent 60%
+    ),
+    linear-gradient(160deg, #ffd23a, #ff6a1f 50%, #8a1408);
+  background-size:
+    250% 100%,
+    100% 100%;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 40px 10px rgba(255, 210, 58, 0.6),
+    0 16px 40px rgba(0, 0, 0, 0.5);
+  animation:
+    shine 2.4s linear infinite,
+    wobble 1.6s ease-in-out infinite;
+}
+
+.box-lid {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: -10%;
+  height: 26%;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff2a8, #ffb52e);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+}
+
+.box-label {
+  font-size: clamp(26px, 4vw, 36px);
+  letter-spacing: 1px;
+  text-shadow: 0 3px 0 #8a1408;
+}
+
+.box-sub {
+  font-size: 16px;
+}
+
+/* The lid flies off, light pours out, and the box is gone. */
+.box.opening {
+  animation: box-shake 0.9s ease-in forwards;
+}
+
+.box.opening .box-lid {
+  animation: lid-off 0.9s ease-in forwards;
+}
+
+@keyframes box-shake {
+  20%,
+  60% {
+    transform: rotate(-4deg) scale(1.05);
+  }
+  40%,
+  80% {
+    transform: rotate(4deg) scale(1.1);
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+    filter: brightness(3);
+  }
+}
+
+@keyframes lid-off {
+  60% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-260%) rotate(-25deg);
+    opacity: 0;
+  }
+}
+
+.streak {
+  margin: 0;
+  font-size: 20px;
+  text-align: center;
+}
+
+/* Room above for the lid, which sits up over the top edge of the box. */
+.box {
+  margin-top: 34px;
+}

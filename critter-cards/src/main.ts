@@ -3,7 +3,7 @@ import {Clock} from "./anim";
 import {Sounds} from "./audio";
 import {Battle, type BossFight, type Trainer} from "./battle";
 import {CardArt} from "./cards";
-import {BATTLE, BOSS, EVOLVE, FUTURE, HUNT, PACKS} from "./config";
+import {BATTLE, BOSS, BOX, EVOLVE, FUTURE, HUNT, PACKS} from "./config";
 import {
   CRITTERS,
   SPECIES,
@@ -111,7 +111,11 @@ class Game {
       } else if (choice === "hunt") {
         await this.hunt();
       } else if (choice === "packs") {
-        await this.menu.packs(this.data, () => this.openPack());
+        await this.menu.packs(
+          this.data,
+          () => this.openPack(),
+          () => this.openBox(),
+        );
       } else {
         await this.menu.book(this.data);
       }
@@ -148,6 +152,27 @@ class Game {
       }
       cards.push({n, isNew: this.own(n)});
     }
+    save(this.data);
+    return cards;
+  }
+
+  /**
+   * A booster box: a pile of packs, and five bonus cards straight away — the
+   * first Legendary or better, and one of them futuristic.
+   */
+  private openBox(): Array<{n: number; isNew: boolean}> {
+    this.data.boxes--;
+    this.data.packs += BOX.packs;
+    const robot = Math.floor(Math.random() * BOX.bonus.length);
+    const cards = BOX.bonus.map((rarity, i) => {
+      const odds = [0, 0, 0, 0, 0];
+      odds[rarity] = 1;
+      let n = randomCard(odds);
+      if (i === robot) {
+        n += FUTURE.offset;
+      }
+      return {n, isNew: this.own(n)};
+    });
     save(this.data);
     return cards;
   }
@@ -374,11 +399,22 @@ class Game {
         if (first) {
           this.data.bosses++;
         }
+        // Three boss wins in a row earn a booster box.
+        this.data.bossStreak++;
+        let box = "";
+        if (this.data.bossStreak >= BOX.streak) {
+          this.data.bossStreak = 0;
+          this.data.boxes++;
+          box = " 📦 And that's 3 boss wins in a row: you won a BOOSTER BOX!";
+          this.sounds.play("win");
+        } else {
+          box = ` 🔥 Boss win streak: ${this.data.bossStreak} of ${BOX.streak} for a booster box!`;
+        }
         save(this.data);
         const last = index === BOSSES.length - 1;
         await this.ui.showResult(
           last ? "👑 YOU BEAT THE DARKNESS KING! 👑" : "BOSS DEFEATED! 👹",
-          `${evolved}You won the ${foe.name} card${isNew ? " (NEW!)" : ""}, ${BOSS.packs} booster packs and ${BOSS.balls} Critter Balls!${first && !last ? ` Next boss: ${BOSSES[index + 1].title}.` : ""}`,
+          `${evolved}You won the ${foe.name} card${isNew ? " (NEW!)" : ""}, ${BOSS.packs} booster packs and ${BOSS.balls} Critter Balls!${first && !last ? ` Next boss: ${BOSSES[index + 1].title}.` : ""}${box}`,
           foe,
           [{id: "home", label: "Home", main: true}],
         );
@@ -386,9 +422,12 @@ class Game {
         return;
       }
       this.sounds.play("lose");
+      const lostStreak = this.data.bossStreak > 0;
+      this.data.bossStreak = 0;
+      save(this.data);
       const choice = await this.ui.showResult(
         "Knocked out!",
-        `${foe.name} is too strong for now! Try again, or catch and evolve more beasts first.`,
+        `${foe.name} is too strong for now! Try again, or catch and evolve more beasts first.${lostStreak ? " Your boss win streak starts again." : ""}`,
         me,
         [
           {id: "retry", label: "Fight again!", main: true},

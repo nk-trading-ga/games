@@ -10,7 +10,7 @@ import {
   type Critter,
 } from "./critters";
 import {BOSSES, CARD_COUNT, cardByNumber, cardId, statsOf} from "./dex";
-import {FUTURE} from "./config";
+import {BOX, FUTURE} from "./config";
 
 // The screens between fights: home, booster packs, the card book, and a
 // card's details.
@@ -26,6 +26,10 @@ export interface Collection {
   active: number;
   /** How many of the bosses, in order, have been beaten. */
   bosses: number;
+  /** Boss fights won in a row, toward a booster box. */
+  bossStreak: number;
+  /** Booster boxes waiting to be opened. */
+  boxes: number;
 }
 
 const PER_PAGE = 20;
@@ -132,10 +136,14 @@ export class Menu {
         "packs",
         "🎁",
         "Open Packs",
-        c.packs > 0 ? `You have ${c.packs}!` : "Win fights to get more",
+        c.boxes > 0
+          ? `📦 ${c.boxes} booster box${c.boxes === 1 ? "" : "es"} + ${c.packs} packs!`
+          : c.packs > 0
+            ? `You have ${c.packs}!`
+            : "Win fights to get more",
       );
-      if (c.packs > 0) {
-        el("span", "badge", packs, String(c.packs));
+      if (c.packs + c.boxes > 0) {
+        el("span", "badge", packs, c.boxes > 0 ? "📦" : String(c.packs));
       }
       big("cards", "📖", "My Cards", `${owned} of ${CARD_COUNT} found`);
       this.button(side, "small-button", "Change beast", go("cards"));
@@ -149,6 +157,7 @@ export class Menu {
   packs(
     c: Collection,
     open: () => Array<{n: number; isNew: boolean}>,
+    openBox: () => Array<{n: number; isNew: boolean}>,
   ): Promise<void> {
     return new Promise(resolve => {
       const show = () => {
@@ -158,6 +167,33 @@ export class Menu {
           resolve();
         });
         el("h2", "screen-title", s, "Booster Packs");
+        if (c.boxes > 0) {
+          // A booster box first: it's the big one.
+          el(
+            "p",
+            "screen-note",
+            s,
+            `You have ${c.boxes} BOOSTER BOX${c.boxes === 1 ? "" : "ES"}! Tap to open it!`,
+          );
+          const box = el("button", "box", s);
+          el("span", "box-lid", box);
+          el("span", "box-label", box, "BOOSTER BOX");
+          el("span", "box-sub", box, `${BOX.packs} packs + 5 bonus cards`);
+          box.addEventListener("click", () => {
+            this.sounds.unlock();
+            this.sounds.play("charge");
+            box.classList.add("opening");
+            window.setTimeout(() => {
+              this.sounds.play("win");
+              reveal(
+                s,
+                openBox(),
+                `+${BOX.packs} booster packs! Tap each bonus card to flip it!`,
+              );
+            }, 900);
+          });
+          return;
+        }
         if (c.packs <= 0) {
           el("p", "screen-note", s, "No packs left. Win fights to get more!");
           this.button(s, "big-button", "Back", () => {
@@ -186,10 +222,11 @@ export class Menu {
       const reveal = (
         s: HTMLDivElement,
         cards: Array<{n: number; isNew: boolean}>,
+        note = "Tap each card to flip it!",
       ) => {
         s.querySelector(".pack")?.remove();
-        s.querySelector(".screen-note")!.textContent =
-          "Tap each card to flip it!";
+        s.querySelector(".box")?.remove();
+        s.querySelector(".screen-note")!.textContent = note;
         const row = el("div", "pack-cards", s);
         let flipped = 0;
         const done = el("div", "pack-done hidden", s);
@@ -224,8 +261,15 @@ export class Menu {
             }
           });
         });
-        if (c.packs > 0) {
-          this.button(done, "big-button", `Open another (${c.packs})`, show);
+        if (c.packs > 0 || c.boxes > 0) {
+          this.button(
+            done,
+            "big-button",
+            c.boxes > 0
+              ? `Open the next box (${c.boxes})`
+              : `Open another (${c.packs})`,
+            show,
+          );
         }
         this.button(done, "small-button", "Back", () => {
           this.hide();
@@ -255,6 +299,16 @@ export class Menu {
         c.bosses >= BOSSES.length
           ? "You beat every boss! Fight any of them again."
           : "Beat a boss to win its card, 3 packs and 5 Critter Balls!",
+      );
+      // The streak toward a booster box, as flames out of three.
+      const flames = Array.from({length: BOX.streak}, (_, i) =>
+        i < c.bossStreak ? "🔥" : "⚫",
+      ).join(" ");
+      el(
+        "p",
+        "streak",
+        s,
+        `${flames}  Win ${BOX.streak} boss battles in a row for a 📦 BOOSTER BOX!`,
       );
       const row = el("div", "boss-row", s);
       BOSSES.forEach((boss, i) => {

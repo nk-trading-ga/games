@@ -222,21 +222,24 @@ export const BOSS = {
   pushBack: 2.6,
   /**
    * Puff for each boss in turn, the last being the Darkness King, and how
-   * hard they hit. Low hitting for their size, so a child whose beast has
-   * evolved wins most boss fights; it takes a while, which is what makes it a
-   * boss. The Darkness King hits about 16 × 1.9 × 0.4 ≈ 12 a turn, 16 when
-   * enraged, so a Mega beast's 170 puff lasts the eleven or so turns it takes
-   * to bring down his 360.
+   * hard they hit. Hard on purpose: an evolved beast rarely wins, and it takes
+   * a Mega one. Simulated over thousands of fights, a Mega starter beats the
+   * first boss about 9 times in 10, the seventh 7 in 10 and the twelfth 4 in
+   * 10; the Darkness King needs a rare Mega or a futuristic one, which beat
+   * him about 1 time in 4 and 1 in 2. Losing just means fighting again.
    */
   puff: [
-    200, 210, 220, 230, 240, 250, 260, 270, 280, 290, 300, 310, 360,
+    260, 265, 270, 275, 280, 285, 290, 295, 300, 305, 310, 315, 360,
   ] as const,
   hitScale: [
-    0.35, 0.35, 0.36, 0.36, 0.37, 0.37, 0.38, 0.38, 0.38, 0.4,
+    0.47, 0.472, 0.474, 0.476, 0.478, 0.48, 0.482, 0.484, 0.486, 0.488, 0.49,
+    0.492, 0.45,
   ] as const,
   /** Below this much of its puff, a boss is enraged: it glows and hits harder. */
   rageAt: 0.5,
-  rageHit: 1.3,
+  rageHit: 1.4,
+  /** The chance an enraged boss attacks a second time in the same turn. */
+  rageTwice: 0.3,
   /** What beating one wins. */
   packs: 3,
   balls: 5,
@@ -282,4 +285,16 @@ export const BLOOM = {
   threshold: 0.95,
   strength: 0.55,
   radius: 0.4,
+};
+
+export const BOX = {
+  /** Boss fights won in a row, without losing one, to earn a booster box. */
+  streak: 3,
+  /** What is in one: this many booster packs… */
+  packs: 8,
+  /**
+   * …and five bonus cards, of these rarities (Common 0 … Mythic 4): one is
+   * always futuristic, and the first is always Legendary or better.
+   */
+  bonus: [3, 3, 2, 2, 2] as const,
 };

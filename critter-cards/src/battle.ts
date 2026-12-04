@@ -542,6 +542,17 @@ export class Battle {
         }
       }
       await this.use(this.foe, this.player, this.foeMove());
+      // An enraged boss sometimes isn't done: it comes straight back again.
+      if (
+        this.boss &&
+        this.foe.enraged &&
+        this.player.puff > 0 &&
+        Math.random() < BOSS.rageTwice
+      ) {
+        this.ui.say(`${this.foe.critter.name} attacks again!`);
+        await this.clock.wait(TIMING.announce);
+        await this.use(this.foe, this.player, this.foeMove());
+      }
       if (this.player.puff <= 0) {
         await this.faint(this.player);
         return "lost";
