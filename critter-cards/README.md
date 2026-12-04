@@ -88,6 +88,18 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
   worn right out can't escape at all. You start with 10 balls.
 - **🎁 Open Packs** — tear one open and flip its five cards one at a time. The
   last card is the lucky one, never a Common. You start with 3 packs.
+- **Opening packs and boxes.** The thousand cards come in **three sets**,
+  each with its own pack and box design — its colours, foil stripes, rays
+  and its set's beast on the front (`SETS` in `src/dex.ts`, art in
+  `src/cards.ts`): **Darkness City** (#1–333), **Storm Rising** (#334–666) and
+  **Mega Mayhem** (#667–1000, with the Darkness King on its pack). Pick a set,
+  then **slide a finger across the top** of the pack — or the box's lid — to
+  tear it open: the strip peels off as you slide, and rips away once you've
+  slid far enough. A pack's cards all come from its set.
+- **⭐ Promo cards** — twelve special beasts (Golden, Galaxy, Crystal,
+  Rainbow…) that never come in a pack. Every booster box has one, revealed on
+  its own in a spotlight of turning gold rays before the box's bonus cards.
+  They are numbered #P1–#P12 and have a gold edge and a PROMO star.
 - **📖 My Cards** — the book of all 1,000, twenty to a page, with "?" for the
   ones still to find. Tap a card for everything about it, and to fight with it.
 

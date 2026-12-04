@@ -121,6 +121,11 @@ export interface Critter {
    * card can turn up futuristic, rarely; see `futurize` in dex.ts.
    */
   future?: boolean;
+  /**
+   * A promo card, numbered from 1: one of a few special beasts that never come
+   * in a pack, only on their own in a booster box. See PROMOS in dex.ts.
+   */
+  promo?: number;
   /** Stretch: how wide and tall it is next to the plain body plan. */
   shape: {wide: number; tall: number};
   /** 0 common, 1 rare, 2 epic: how rare its first form is. */

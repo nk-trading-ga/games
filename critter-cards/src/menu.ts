@@ -1,5 +1,5 @@
 import type {Sounds} from "./audio";
-import {RARITY_COLOUR, type CardArt} from "./cards";
+import {RARITY_COLOUR, boxArt, packArt, type CardArt} from "./cards";
 import {
   KIND_ICON,
   KIND_NAME,
@@ -9,8 +9,8 @@ import {
   rarityOf,
   type Critter,
 } from "./critters";
-import {BOSSES, CARD_COUNT, cardByNumber, cardId, statsOf} from "./dex";
-import {BOX, FUTURE} from "./config";
+import {BOSSES, CARD_COUNT, SETS, cardByNumber, cardId, statsOf} from "./dex";
+import {BOX, FUTURE, PROMO} from "./config";
 
 // The screens between fights: home, booster packs, the card book, and a
 // card's details.
@@ -33,6 +33,12 @@ export interface Collection {
 }
 
 const PER_PAGE = 20;
+
+/** A card out of a pack: its number, and whether it's the first of it. */
+export interface Pulled {
+  n: number;
+  isNew: boolean;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -151,81 +157,121 @@ export class Menu {
   }
 
   /**
-   * Opening booster packs. `open` uses up a pack and says which cards were in
-   * it, and which of them are new.
+   * Opening booster packs and boxes. You pick a set, then slide a finger
+   * across the top of the pack (or the box's lid) to tear it open. `open`
+   * uses up a pack of a set and says what was in it; `openBox` a box, which
+   * holds a promo card on its own, five bonus cards, and more packs.
    */
   packs(
     c: Collection,
-    open: () => Array<{n: number; isNew: boolean}>,
-    openBox: () => Array<{n: number; isNew: boolean}>,
+    open: (set: number) => Array<Pulled>,
+    openBox: (set: number) => {promo: number; cards: Array<Pulled>},
   ): Promise<void> {
     return new Promise(resolve => {
+      let set = 0;
+      let boxes = c.boxes > 0;
+      const leave = () => {
+        this.hide();
+        resolve();
+      };
       const show = () => {
         const s = this.screen("packs");
-        this.button(s, "close-button", "✕", () => {
-          this.hide();
-          resolve();
-        });
-        el("h2", "screen-title", s, "Booster Packs");
-        if (c.boxes > 0) {
-          // A booster box first: it's the big one.
-          el(
-            "p",
-            "screen-note",
-            s,
-            `You have ${c.boxes} BOOSTER BOX${c.boxes === 1 ? "" : "ES"}! Tap to open it!`,
-          );
-          const box = el("button", "box", s);
-          el("span", "box-lid", box);
-          el("span", "box-label", box, "BOOSTER BOX");
-          el("span", "box-sub", box, `${BOX.packs} packs + 5 bonus cards`);
-          box.addEventListener("click", () => {
-            this.sounds.unlock();
-            this.sounds.play("charge");
-            box.classList.add("opening");
-            window.setTimeout(() => {
-              this.sounds.play("win");
-              reveal(
-                s,
-                openBox(),
-                `+${BOX.packs} booster packs! Tap each bonus card to flip it!`,
-              );
-            }, 900);
-          });
-          return;
-        }
-        if (c.packs <= 0) {
+        this.button(s, "close-button", "✕", leave);
+        el("h2", "screen-title", s, boxes ? "Booster Boxes" : "Booster Packs");
+        if (c.packs <= 0 && c.boxes <= 0) {
           el("p", "screen-note", s, "No packs left. Win fights to get more!");
-          this.button(s, "big-button", "Back", () => {
-            this.hide();
-            resolve();
-          });
+          this.button(s, "big-button", "Back", leave);
           return;
         }
+        // Boxes or packs, when there are both.
+        if (c.boxes > 0 && c.packs > 0) {
+          const tabs = el("div", "pack-tabs", s);
+          const tab = (label: string, on: boolean, pick: boolean) => {
+            const b = this.button(
+              tabs,
+              `small-button${on ? " on" : ""}`,
+              label,
+              () => {
+                boxes = pick;
+                show();
+              },
+            );
+            return b;
+          };
+          tab(`📦 Boxes (${c.boxes})`, boxes, true);
+          tab(`🎁 Packs (${c.packs})`, !boxes, false);
+        }
+        if (!boxes && c.packs <= 0) {
+          boxes = true;
+        }
+        if (boxes && c.boxes <= 0) {
+          boxes = false;
+        }
+        // Which set: each with its own design.
+        const sets = el("div", "set-row", s);
+        SETS.forEach((cardSet, i) => {
+          const b = this.button(
+            sets,
+            `set-pick${i === set ? " on" : ""}`,
+            "",
+            () => {
+              set = i;
+              show();
+            },
+          );
+          const img = el("img", "", b);
+          img.src = packArt(cardSet).toDataURL();
+          img.alt = "";
+          el("span", "set-name", b, cardSet.name);
+        });
+        const cardSet = SETS[set];
         el(
           "p",
           "screen-note",
           s,
-          `You have ${c.packs} pack${c.packs === 1 ? "" : "s"}. Tap one to tear it open!`,
+          boxes
+            ? `${cardSet.name} box. Slide your finger along the top to open the lid! 👉`
+            : `${cardSet.name} pack. Slide your finger across the top to tear it open! 👉`,
         );
-        const pack = el("button", "pack", s);
-        el("span", "pack-star", pack, "★");
-        el("span", "pack-name", pack, "CRITTER CARDS");
-        el("span", "pack-sub", pack, "5 cards inside");
-        pack.addEventListener("click", () => {
-          this.sounds.unlock();
-          this.sounds.play("whoosh");
-          pack.classList.add("tearing");
-          window.setTimeout(() => reveal(s, open()), 450);
+        const art = boxes ? boxArt(cardSet) : packArt(cardSet);
+        const url = art.toDataURL();
+        const wrap = el(
+          "div",
+          boxes ? "tearable box-art" : "tearable pack-art",
+          s,
+        );
+        const body = el("img", "tear-body", wrap);
+        body.src = url;
+        body.alt = "";
+        body.draggable = false;
+        // The strip along the top is the same picture, cut off: it is what
+        // comes away as you slide.
+        const strip = el("div", "tear-strip", wrap);
+        strip.style.backgroundImage = `url(${url})`;
+        el("span", "tear-hand", wrap, "👆");
+        this.tearToOpen(wrap, strip, () => {
+          if (boxes) {
+            const {promo, cards} = openBox(set);
+            void this.promoReveal(s, promo).then(() =>
+              reveal(
+                s,
+                cards,
+                `+${BOX.packs} booster packs! Tap each bonus card to flip it!`,
+              ),
+            );
+          } else {
+            reveal(s, open(set));
+          }
         });
       };
       const reveal = (
         s: HTMLDivElement,
-        cards: Array<{n: number; isNew: boolean}>,
+        cards: Array<Pulled>,
         note = "Tap each card to flip it!",
       ) => {
-        s.querySelector(".pack")?.remove();
-        s.querySelector(".box")?.remove();
+        s.querySelector(".tearable")?.remove();
+        s.querySelector(".set-row")?.remove();
+        s.querySelector(".pack-tabs")?.remove();
         s.querySelector(".screen-note")!.textContent = note;
         const row = el("div", "pack-cards", s);
         let flipped = 0;
@@ -249,7 +295,7 @@ export class Menu {
           }
           card.addEventListener("click", () => {
             if (card.classList.contains("flipped")) {
-              this.details(critter, c);
+              void this.details(critter, c);
               return;
             }
             card.classList.add("flipped");
@@ -268,15 +314,106 @@ export class Menu {
             c.boxes > 0
               ? `Open the next box (${c.boxes})`
               : `Open another (${c.packs})`,
-            show,
+            () => {
+              boxes = c.boxes > 0;
+              show();
+            },
           );
         }
-        this.button(done, "small-button", "Back", () => {
-          this.hide();
-          resolve();
-        });
+        this.button(done, "small-button", "Back", leave);
       };
       show();
+    });
+  }
+
+  /**
+   * Tearing a pack open: a finger put down near the top and slid across peels
+   * the strip away; slid far enough, it rips off and `opened` runs. Let go too
+   * soon and it settles back.
+   */
+  private tearToOpen(
+    wrap: HTMLDivElement,
+    strip: HTMLDivElement,
+    opened: () => void,
+  ) {
+    let from: number | null = null;
+    let done = false;
+    const progress = (x: number) => {
+      const w = wrap.getBoundingClientRect().width;
+      return Math.min(1, Math.abs(x - (from ?? x)) / (w * 0.8));
+    };
+    const show = (p: number) => {
+      strip.style.transform = `translateY(${-p * 14}px) rotate(${-p * 8}deg)`;
+      strip.style.clipPath = `inset(0 ${(1 - p) * 100}% 0 0)`;
+      wrap.style.setProperty("--tear", String(p));
+    };
+    wrap.addEventListener("pointerdown", e => {
+      if (done) {
+        return;
+      }
+      const box = wrap.getBoundingClientRect();
+      // Only from the top of it: that's where packs tear.
+      if (e.clientY - box.top > box.height * 0.3) {
+        wrap.classList.add("nudge");
+        window.setTimeout(() => wrap.classList.remove("nudge"), 500);
+        return;
+      }
+      this.sounds.unlock();
+      from = e.clientX;
+      wrap.setPointerCapture(e.pointerId);
+      wrap.classList.add("tearing");
+    });
+    wrap.addEventListener("pointermove", e => {
+      if (from === null || done) {
+        return;
+      }
+      const p = progress(e.clientX);
+      show(p);
+      if (Math.random() < 0.25) {
+        this.sounds.play("tap");
+      }
+      if (p >= 0.75) {
+        done = true;
+        from = null;
+        this.sounds.play("whoosh");
+        wrap.classList.add("torn");
+        window.setTimeout(opened, 650);
+      }
+    });
+    const release = () => {
+      if (done || from === null) {
+        return;
+      }
+      from = null;
+      wrap.classList.remove("tearing");
+      // Not far enough: it settles back.
+      show(0);
+    };
+    wrap.addEventListener("pointerup", release);
+    wrap.addEventListener("pointercancel", release);
+  }
+
+  /** A promo card arrives on its own: a spotlight, rays, and just it. */
+  private promoReveal(s: HTMLDivElement, n: number): Promise<void> {
+    const critter = cardByNumber(n);
+    return new Promise(resolve => {
+      this.sounds.play("win");
+      const layer = el("div", "promo-reveal", s);
+      el("div", "promo-rays", layer);
+      el("h2", "promo-title", layer, "⭐ PROMO CARD! ⭐");
+      const img = el("img", "promo-card", layer);
+      img.src = this.art.url(critter);
+      img.alt = critter.name;
+      el(
+        "p",
+        "promo-name",
+        layer,
+        `${critter.name} — only ever found in a booster box!`,
+      );
+      this.button(layer, "big-button", "Awesome!", () => {
+        layer.remove();
+        resolve();
+      });
     });
   }
 
@@ -414,12 +551,15 @@ export class Menu {
         });
         const ids = Object.keys(c.owned).map(Number);
         const found = ids.filter(n => n <= CARD_COUNT).length;
-        const robots = ids.length - found;
+        const robots = ids.filter(
+          n => n > FUTURE.offset && n < FUTURE.offset + CARD_COUNT + 1,
+        ).length;
+        const promos = ids.filter(n => n > PROMO.offset).length;
         el(
           "h2",
           "screen-title",
           s,
-          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}`,
+          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}${promos ? `  ·  ⭐ ${promos} promo` : ""}`,
         );
         const numbers = onlyMine
           ? Object.keys(c.owned)
@@ -528,7 +668,7 @@ export class Menu {
         "div",
         "detail-rarity",
         info,
-        `#${cardNumber(critter)} · ${RARITY_STARS[rarity]} ${critter.future ? "🤖 Futuristic" : RARITY[rarity]}`,
+        `${critter.promo ? `#P${critter.promo}` : `#${cardNumber(critter)}`} · ${RARITY_STARS[rarity]} ${critter.promo ? "⭐ Promo card" : critter.future ? "🤖 Futuristic" : RARITY[rarity]}`,
       );
       stars.style.color = RARITY_COLOUR[rarity];
       const stats = statsOf(critter);

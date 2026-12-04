@@ -11,7 +11,7 @@ import {
   type Critter,
 } from "./critters";
 import {buildCritter} from "./models";
-import {NEON} from "./dex";
+import {NEON, cardByNumber, type CardSet} from "./dex";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
 
 // The cards: their art, drawn on a canvas and used twice — as the picture on
@@ -101,7 +101,7 @@ function portrait(critter: Critter): HTMLCanvasElement {
 
 /** Which card art goes with a beast in a form. */
 export function cardKey(critter: Critter): string {
-  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}`;
+  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}${critter.promo ? `:promo${critter.promo}` : ""}`;
 }
 
 function roundRect(
@@ -148,8 +148,16 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   // The edge says how rare it is at a glance: white, then gold for a Mega or
   // a Legendary, and a shimmer for the one Mythic card.
   const future = critter.future === true;
+  const promo = critter.promo !== undefined;
   const neon = css(NEON[critter.kind]);
-  if (future) {
+  if (promo) {
+    // A promo: a thick edge of gold, bright to dark like real gold leaf.
+    const edge = g.createLinearGradient(0, 0, W, H);
+    ["#fff2a8", "#ffc21a", "#a8740a", "#ffe68a", "#c8900a"].forEach(
+      (c, i, all) => edge.addColorStop(i / (all.length - 1), c),
+    );
+    g.fillStyle = edge;
+  } else if (future) {
     // Futuristic: a rainbow holographic edge round dark brushed metal.
     const edge = g.createLinearGradient(0, 0, W, H);
     ["#3fd0ff", "#9a5bff", "#ff5ecf", "#ffd23a", "#5aff7a", "#3fd0ff"].forEach(
@@ -221,17 +229,22 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   // Its number in the thousand, and its rarity.
   g.font = `bold 14px ${FONT}`;
   g.fillStyle = "rgba(255,255,255,0.9)";
-  const number = `#${cardNumber(critter)}`;
+  const number = promo ? `#P${critter.promo}` : `#${cardNumber(critter)}`;
   g.fillText(number, 24, 63);
   const nw = g.measureText(number).width;
   g.fillStyle = RARITY_COLOUR[rarity];
   g.strokeStyle = "rgba(0,0,0,0.6)";
   g.lineWidth = 3;
-  const stars = future
-    ? `${RARITY_STARS[rarity]} Futuristic`
-    : `${RARITY_STARS[rarity]} ${RARITY[rarity]}`;
+  const stars = promo
+    ? "⭐ PROMO ⭐"
+    : future
+      ? `${RARITY_STARS[rarity]} Futuristic`
+      : `${RARITY_STARS[rarity]} ${RARITY[rarity]}`;
   if (future) {
     g.fillStyle = "#3fd0ff";
+  }
+  if (promo) {
+    g.fillStyle = "#ffe14a";
   }
   g.strokeText(stars, 34 + nw, 63);
   g.fillText(stars, 34 + nw, 63);
@@ -299,8 +312,43 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
     g.fill();
   }
 
-  // A banner across the bottom of the picture: futuristic, or a later form.
-  if (future) {
+  // A banner across the bottom of the picture: promo, futuristic, or a later
+  // form.
+  if (promo) {
+    // A gold star stamped across the corner, the way a promo card is marked.
+    g.save();
+    g.translate(W - 58, wy + 30);
+    g.rotate(0.3);
+    g.fillStyle = "#ffc21a";
+    g.strokeStyle = "#5a3a00";
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k / 10) * Math.PI * 2;
+      const r = k % 2 === 0 ? 30 : 14;
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#5a3a00";
+    g.font = `bold 11px ${FONT}`;
+    g.textAlign = "center";
+    g.fillText("PROMO", 0, 4);
+    g.restore();
+    g.textAlign = "left";
+    g.fillStyle = "#1a1408";
+    roundRect(g, W / 2 - 70, wy + wh - 28, 140, 24, 12);
+    g.fill();
+    g.strokeStyle = "#ffc21a";
+    g.lineWidth = 2;
+    g.stroke();
+    g.fillStyle = "#ffe14a";
+    g.font = `bold 15px ${FONT}`;
+    g.textAlign = "center";
+    g.fillText("⭐ PROMO CARD ⭐", W / 2, wy + wh - 15);
+    g.textAlign = "left";
+  } else if (future) {
     g.fillStyle = "#05080c";
     roundRect(g, W / 2 - 78, wy + wh - 28, 156, 24, 12);
     g.fill();
@@ -523,4 +571,195 @@ export class Card3D {
     this.glow.scale.setScalar(0.5 + amount * 3);
     this.glow.material.opacity = Math.min(1, amount * 1.2);
   }
+}
+
+// ---- packs and boxes ------------------------------------------------------
+
+const packs = new Map<string, HTMLCanvasElement>();
+
+/** Diagonal foil stripes, the shimmer printed on a pack. */
+function foil(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.save();
+  g.globalAlpha = 0.12;
+  g.fillStyle = "#ffffff";
+  for (let x = -H; x < W; x += 28) {
+    g.beginPath();
+    g.moveTo(x, H);
+    g.lineTo(x + 12, H);
+    g.lineTo(x + 12 + H, 0);
+    g.lineTo(x + H, 0);
+    g.fill();
+  }
+  g.restore();
+}
+
+/**
+ * The front of a booster pack for a set: its colours and foil, the set's
+ * beast bursting out of the middle, the name across it, and the tear strip
+ * along the top with its zig-zag where it rips off.
+ */
+export function packArt(set: CardSet): HTMLCanvasElement {
+  const key = `pack:${set.name}`;
+  const hit = packs.get(key);
+  if (hit) {
+    return hit;
+  }
+  const W = 300;
+  const H = 420;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  if (g) {
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, set.colours[0]);
+    bg.addColorStop(1, set.colours[1]);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    // Rays of light behind the beast.
+    g.save();
+    g.translate(W / 2, H * 0.52);
+    g.globalAlpha = 0.18;
+    g.fillStyle = set.accent;
+    for (let k = 0; k < 16; k++) {
+      g.rotate((Math.PI * 2) / 16);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(-16, -260);
+      g.lineTo(16, -260);
+      g.fill();
+    }
+    g.restore();
+    foil(g, W, H);
+    const glow = g.createRadialGradient(
+      W / 2,
+      H * 0.52,
+      10,
+      W / 2,
+      H * 0.52,
+      150,
+    );
+    glow.addColorStop(0, set.accent);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    g.globalAlpha = 0.55;
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
+    g.drawImage(
+      portrait(cardByNumber(set.mascot)),
+      W / 2 - 140,
+      H * 0.52 - 150,
+      280,
+      280,
+    );
+    // The tear strip, and its zig-zag edge.
+    g.fillStyle = "rgba(0,0,0,0.35)";
+    g.fillRect(0, 0, W, 46);
+    g.strokeStyle = "rgba(255,255,255,0.8)";
+    g.lineWidth = 2;
+    g.setLineDash([6, 5]);
+    g.beginPath();
+    g.moveTo(0, 46);
+    g.lineTo(W, 46);
+    g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "#ffffff";
+    g.font = `bold 15px ${FONT}`;
+    g.textAlign = "center";
+    g.fillText("✂ SLIDE TO OPEN ✂", W / 2, 29);
+    // The name, and the set's name under it.
+    g.shadowColor = "rgba(0,0,0,0.7)";
+    g.shadowBlur = 8;
+    g.font = `bold 34px ${FONT}`;
+    g.fillText("CRITTER CARDS", W / 2, 92);
+    g.fillStyle = set.accent;
+    g.font = `bold 22px ${FONT}`;
+    g.fillText(set.name.toUpperCase(), W / 2, 120);
+    g.shadowBlur = 0;
+    g.fillStyle = "rgba(0,0,0,0.55)";
+    roundRect(g, W / 2 - 60, H - 52, 120, 32, 16);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.font = `bold 17px ${FONT}`;
+    g.fillText("5 CARDS", W / 2, H - 30);
+    g.textAlign = "left";
+    // The crimped seal along the bottom.
+    g.fillStyle = "rgba(255,255,255,0.25)";
+    for (let x = 0; x < W; x += 10) {
+      g.fillRect(x, H - 10, 5, 10);
+    }
+  }
+  packs.set(key, c);
+  return c;
+}
+
+/** The front of a booster box: wider, the set's beast, and BOOSTER BOX. */
+export function boxArt(set: CardSet): HTMLCanvasElement {
+  const key = `box:${set.name}`;
+  const hit = packs.get(key);
+  if (hit) {
+    return hit;
+  }
+  const W = 440;
+  const H = 300;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  if (g) {
+    const bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, set.colours[0]);
+    bg.addColorStop(1, set.colours[1]);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    foil(g, W, H);
+    const glow = g.createRadialGradient(
+      W * 0.72,
+      H * 0.55,
+      10,
+      W * 0.72,
+      H * 0.55,
+      170,
+    );
+    glow.addColorStop(0, set.accent);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    g.globalAlpha = 0.6;
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
+    g.drawImage(
+      portrait(cardByNumber(set.mascot)),
+      W * 0.72 - 130,
+      H * 0.55 - 135,
+      260,
+      260,
+    );
+    // A gold band round it, and the words.
+    g.fillStyle = "#ffc21a";
+    g.fillRect(0, H - 34, W, 10);
+    g.shadowColor = "rgba(0,0,0,0.7)";
+    g.shadowBlur = 8;
+    g.fillStyle = "#ffffff";
+    g.font = `bold 40px ${FONT}`;
+    g.fillText("BOOSTER", 22, 120);
+    g.fillText("BOX", 22, 164);
+    g.fillStyle = set.accent;
+    g.font = `bold 20px ${FONT}`;
+    g.fillText(set.name.toUpperCase(), 24, 70);
+    g.shadowBlur = 0;
+    g.fillStyle = "#ffffff";
+    g.font = `16px ${FONT}`;
+    g.fillText("8 packs · 5 bonus cards", 24, 200);
+    g.fillText("⭐ 1 PROMO CARD inside!", 24, 226);
+    g.strokeStyle = "rgba(255,255,255,0.8)";
+    g.lineWidth = 2;
+    g.setLineDash([6, 5]);
+    g.beginPath();
+    g.moveTo(0, 26);
+    g.lineTo(W, 26);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  packs.set(key, c);
+  return c;
 }

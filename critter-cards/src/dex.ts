@@ -13,7 +13,7 @@ import {
   type Look,
   type Move,
 } from "./critters";
-import {DEX, FORM_HIT, FORM_PUFF, FUTURE} from "./config";
+import {DEX, FORM_HIT, FORM_PUFF, FUTURE, PROMO} from "./config";
 import {mulberry} from "./anim";
 
 // The thousand cards. Five starters are drawn by hand in critters.ts; the rest
@@ -580,6 +580,9 @@ export const CARD_COUNT = DEX.species * 3 + 1;
 
 /** The beast on card number n, from 1 to CARD_COUNT. */
 export function cardByNumber(n: number): Critter {
+  if (n > PROMO.offset) {
+    return PROMOS[Math.min(PROMOS.length, n - PROMO.offset) - 1];
+  }
   if (n > FUTURE.offset) {
     return futurize(cardByNumber(n - FUTURE.offset));
   }
@@ -590,23 +593,258 @@ export function cardByNumber(n: number): Critter {
   return atForm(SPECIES[index], (n - 1) % 3);
 }
 
-/** Every card number of a given rarity, worked out once. */
-const BY_RARITY: Array<Array<number>> = [[], [], [], [], []];
-for (let n = 1; n <= CARD_COUNT; n++) {
-  BY_RARITY[rarityOf(cardByNumber(n))].push(n);
+/**
+ * The sets the thousand cards come in, each with its own packs and boxes and
+ * its own look: the beast on the front, its colours, its name.
+ */
+export interface CardSet {
+  name: string;
+  /** Card numbers from and to, inclusive. */
+  from: number;
+  to: number;
+  /** The pack's colours, top to bottom, and its glowing accent. */
+  colours: readonly [string, string];
+  accent: string;
+  /** The card whose beast is painted on the front of the pack. */
+  mascot: number;
 }
 
-/** A random card number, rarer cards coming up less often. */
-export function randomCard(odds: ReadonlyArray<number>): number {
-  let roll = Math.random() * odds.reduce((a, b) => a + b, 0);
-  for (let r = 0; r < odds.length; r++) {
-    roll -= odds[r];
-    if (roll <= 0 && BY_RARITY[r].length > 0) {
-      const list = BY_RARITY[r];
-      return list[Math.floor(Math.random() * list.length)];
+/** The first Mega card of a kind in a range, for a set's pack art. */
+function megaIn(from: number, to: number, kinds: ReadonlyArray<Kind>): number {
+  for (let n = from; n <= to; n++) {
+    const c = cardByNumber(n);
+    if (c.form === 2 && kinds.includes(c.kind) && c.tier < 4) {
+      return n;
     }
   }
-  return BY_RARITY[0][0];
+  return from;
+}
+
+export const SETS: ReadonlyArray<CardSet> = [
+  {
+    name: "Darkness City",
+    from: 1,
+    to: 333,
+    colours: ["#3a1a5a", "#0a0612"],
+    accent: "#9a5bff",
+    mascot: 3,
+  },
+  {
+    name: "Storm Rising",
+    from: 334,
+    to: 666,
+    colours: ["#0a3a6a", "#04101e"],
+    accent: "#3fd0ff",
+    mascot: megaIn(334, 666, ["dragon", "spark"]),
+  },
+  {
+    name: "Mega Mayhem",
+    from: 667,
+    to: CARD_COUNT,
+    colours: ["#6a1a0a", "#1e0505"],
+    accent: "#ffb03a",
+    mascot: CARD_COUNT,
+  },
+];
+
+/** Every card number of each rarity, for each set, worked out once. */
+const BY_RARITY = SETS.map(set => {
+  const lists: Array<Array<number>> = [[], [], [], [], []];
+  for (let n = set.from; n <= set.to; n++) {
+    lists[rarityOf(cardByNumber(n))].push(n);
+  }
+  return lists;
+});
+
+/**
+ * A random card number from a set, rarer cards coming up less often. If the
+ * set has none of the rarity rolled, the next rarer down it does have.
+ */
+export function randomCard(odds: ReadonlyArray<number>, set = -1): number {
+  const which = set >= 0 ? set : Math.floor(Math.random() * SETS.length);
+  const lists = BY_RARITY[which];
+  let roll = Math.random() * odds.reduce((a, b) => a + b, 0);
+  let r = 0;
+  for (; r < odds.length; r++) {
+    roll -= odds[r];
+    if (roll <= 0) {
+      break;
+    }
+  }
+  for (let k = Math.min(r, 4); k >= 0; k--) {
+    if (lists[k].length > 0) {
+      return lists[k][Math.floor(Math.random() * lists[k].length)];
+    }
+  }
+  return SETS[which].from;
+}
+
+/**
+ * The promo cards: special beasts that never come in a pack. Each is a Mega
+ * beast dressed in something no ordinary card has — gold, a galaxy, crystal —
+ * with every extra part and a name of its own.
+ */
+const PROMO_LOOKS: Array<{name: string; colour: number; look: Look}> = [
+  {
+    name: "Golden",
+    colour: 0xffc21a,
+    look: {
+      dark: 0x8a5a00,
+      accent: 0xfff2a8,
+      accent2: 0xffffff,
+      eye: 0xff3b3b,
+      belly: 0xffe68a,
+    },
+  },
+  {
+    name: "Galaxy",
+    colour: 0x1a1450,
+    look: {
+      dark: 0x05031a,
+      accent: 0xff5ecf,
+      accent2: 0x8ff7ff,
+      eye: 0xffffff,
+      belly: 0x3a2a8a,
+    },
+  },
+  {
+    name: "Crystal",
+    colour: 0x8ff7ff,
+    look: {
+      dark: 0x2a8aa8,
+      accent: 0xffffff,
+      accent2: 0xb06bff,
+      eye: 0x3fd0ff,
+      belly: 0xd8ffff,
+    },
+  },
+  {
+    name: "Rainbow",
+    colour: 0xff5ecf,
+    look: {
+      dark: 0x3a1a8a,
+      accent: 0xffd23a,
+      accent2: 0x5aff7a,
+      eye: 0x3fd0ff,
+      belly: 0xfff2a8,
+    },
+  },
+  {
+    name: "Shadow King",
+    colour: 0x0a0812,
+    look: {
+      dark: 0x000000,
+      accent: 0xff3b5c,
+      accent2: 0x9a5bff,
+      eye: 0xff3b5c,
+      belly: 0x2a1a3a,
+    },
+  },
+  {
+    name: "Lava Lord",
+    colour: 0x3a0a05,
+    look: {
+      dark: 0x1a0502,
+      accent: 0xff6a1f,
+      accent2: 0xffd23a,
+      eye: 0xffd23a,
+      belly: 0x8a1a08,
+    },
+  },
+  {
+    name: "Frost",
+    colour: 0xd8f0ff,
+    look: {
+      dark: 0x5a8ac8,
+      accent: 0x3fd0ff,
+      accent2: 0xffffff,
+      eye: 0x1a6aff,
+      belly: 0xffffff,
+    },
+  },
+  {
+    name: "Toxic",
+    colour: 0x5aff3a,
+    look: {
+      dark: 0x1a4a0a,
+      accent: 0xb06bff,
+      accent2: 0xd8ff5a,
+      eye: 0xff3bff,
+      belly: 0xa8ff8a,
+    },
+  },
+  {
+    name: "Neon",
+    colour: 0x1a1a2a,
+    look: {
+      dark: 0x0a0a14,
+      accent: 0x3fd0ff,
+      accent2: 0xff5ecf,
+      eye: 0x5aff7a,
+      belly: 0x2a2a3a,
+    },
+  },
+  {
+    name: "Ruby",
+    colour: 0xc8102a,
+    look: {
+      dark: 0x5a0510,
+      accent: 0xff8a9a,
+      accent2: 0xffd23a,
+      eye: 0xffffff,
+      belly: 0xff5a6a,
+    },
+  },
+  {
+    name: "Emerald",
+    colour: 0x0a9a5a,
+    look: {
+      dark: 0x034a2a,
+      accent: 0x8affc8,
+      accent2: 0xffd23a,
+      eye: 0xffffff,
+      belly: 0x5ad8a0,
+    },
+  },
+  {
+    name: "Sapphire",
+    colour: 0x1a3ac8,
+    look: {
+      dark: 0x0a1a5a,
+      accent: 0x8ab0ff,
+      accent2: 0xffffff,
+      eye: 0xffd23a,
+      belly: 0x5a7ae0,
+    },
+  },
+];
+
+export const PROMOS: ReadonlyArray<Critter> = PROMO_LOOKS.slice(
+  0,
+  PROMO.count,
+).map((p, i) => {
+  // One species from every few, spread over the body plans and kinds.
+  const base = atForm(SPECIES[CRITTERS.length + 7 + i * 23], 2);
+  return {
+    ...base,
+    promo: i + 1,
+    name: `${p.name} ${base.name.replace(/^Mega /, "")}`,
+    blurb: `A promo card. You can only find it in a booster box.`,
+    colour: p.colour,
+    light: p.look.accent,
+    look: p.look,
+    extras: base.extras | EXTRA.horns | EXTRA.crown | EXTRA.gem | EXTRA.wings,
+    tier: 3,
+    home: "a booster box",
+  };
+});
+
+/** A random promo, one not had yet if there are any left. */
+export function randomPromo(owned: Record<number, number>): number {
+  const all = PROMOS.map((_, i) => PROMO.offset + i + 1);
+  const missing = all.filter(n => !owned[n]);
+  const pool = missing.length ? missing : all;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /**
@@ -664,6 +902,9 @@ export function futurize(c: Critter): Critter {
 
 /** The number a beast is kept under in the save: futuristic ones apart. */
 export function cardId(c: Critter): number {
+  if (c.promo) {
+    return PROMO.offset + c.promo;
+  }
   return cardNumber(c) + (c.future ? FUTURE.offset : 0);
 }
 

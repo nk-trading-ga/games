@@ -298,3 +298,10 @@ export const BOX = {
    */
   bonus: [3, 3, 2, 2, 2] as const,
 };
+
+export const PROMO = {
+  /** A promo card's number is this plus its place in the promo list. */
+  offset: 20000,
+  /** How many promo cards there are. */
+  count: 12,
+};

@@ -18,6 +18,7 @@ import {
   cardId,
   futurize,
   randomCard,
+  randomPromo,
   statsOf,
 } from "./dex";
 import {Menu} from "./menu";
@@ -113,8 +114,8 @@ class Game {
       } else if (choice === "packs") {
         await this.menu.packs(
           this.data,
-          () => this.openPack(),
-          () => this.openBox(),
+          set => this.openPack(set),
+          set => this.openBox(set),
         );
       } else {
         await this.menu.book(this.data);
@@ -140,12 +141,12 @@ class Game {
     save(this.data);
   }
 
-  private openPack(): Array<{n: number; isNew: boolean}> {
+  private openPack(set: number): Array<{n: number; isNew: boolean}> {
     this.data.packs--;
     const cards = [];
     for (let i = 0; i < PACKS.cards; i++) {
       const lucky = i === PACKS.cards - 1;
-      let n = randomCard(lucky ? PACKS.luckyOdds : PACKS.odds);
+      let n = randomCard(lucky ? PACKS.luckyOdds : PACKS.odds, set);
       // Now and then, a futuristic one: a robot from the future.
       if (Math.random() < (lucky ? FUTURE.luckyChance : FUTURE.packChance)) {
         n += FUTURE.offset;
@@ -160,21 +161,27 @@ class Game {
    * A booster box: a pile of packs, and five bonus cards straight away — the
    * first Legendary or better, and one of them futuristic.
    */
-  private openBox(): Array<{n: number; isNew: boolean}> {
+  private openBox(set: number): {
+    promo: number;
+    cards: Array<{n: number; isNew: boolean}>;
+  } {
     this.data.boxes--;
     this.data.packs += BOX.packs;
     const robot = Math.floor(Math.random() * BOX.bonus.length);
     const cards = BOX.bonus.map((rarity, i) => {
       const odds = [0, 0, 0, 0, 0];
       odds[rarity] = 1;
-      let n = randomCard(odds);
+      let n = randomCard(odds, set);
       if (i === robot) {
         n += FUTURE.offset;
       }
       return {n, isNew: this.own(n)};
     });
+    // And the promo card: never in a pack, only here.
+    const promo = randomPromo(this.data.owned);
+    this.own(promo);
     save(this.data);
-    return cards;
+    return {promo, cards};
   }
 
   /** The form a species has earned by winning, from 0 to 2. */

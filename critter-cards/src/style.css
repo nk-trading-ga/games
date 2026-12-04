@@ -1342,3 +1342,230 @@ body {
 .box {
   margin-top: 34px;
 }
+
+/* ---- sets, tearing packs open, promo cards -------------------------------- */
+
+.pack-tabs,
+.set-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.pack-tabs .on {
+  background: #ffd23a;
+}
+
+.set-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  opacity: 0.65;
+}
+
+.set-pick img {
+  width: clamp(54px, 8vw, 74px);
+  border-radius: 6px;
+}
+
+.set-pick.on {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 3px #ffd23a;
+}
+
+.set-name {
+  font-size: 13px;
+}
+
+/* A pack or box you tear open by sliding along its top. */
+.tearable {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  filter: drop-shadow(0 16px 30px rgba(0, 0, 0, 0.6));
+  animation: wobble 1.8s ease-in-out infinite;
+}
+
+.pack-art {
+  width: clamp(200px, 30vw, 270px);
+  aspect-ratio: 300 / 420;
+}
+
+.box-art {
+  width: clamp(280px, 44vw, 420px);
+  aspect-ratio: 440 / 300;
+}
+
+.tear-body {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  display: block;
+}
+
+/* The strip along the top: the top of the same picture, peeling away. */
+.tear-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 11%;
+  background-size: 100% auto;
+  background-position: top;
+  border-radius: 10px 10px 0 0;
+  transform-origin: left bottom;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
+}
+
+.box-art .tear-strip {
+  height: 9%;
+}
+
+.tearable.tearing {
+  animation: none;
+}
+
+.tearable.torn .tear-strip {
+  transition:
+    transform 0.5s ease-in,
+    opacity 0.5s;
+  transform: translate(60%, -160%) rotate(-30deg) !important;
+  clip-path: none !important;
+  opacity: 0;
+}
+
+.tearable.torn {
+  animation: pack-away 0.7s ease-in 0.2s forwards;
+}
+
+@keyframes pack-away {
+  30% {
+    transform: scale(1.06);
+    filter: brightness(1.6) drop-shadow(0 0 40px #ffd23a);
+  }
+  100% {
+    transform: translateY(60%) scale(0.8);
+    opacity: 0;
+  }
+}
+
+/* A finger showing where to slide, moving across the top. */
+.tear-hand {
+  position: absolute;
+  top: 2%;
+  left: 4%;
+  font-size: 34px;
+  pointer-events: none;
+  animation: slide-hint 1.6s ease-in-out infinite;
+}
+
+.tearable.tearing .tear-hand,
+.tearable.torn .tear-hand {
+  display: none;
+}
+
+@keyframes slide-hint {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(min(220px, 36vw));
+    opacity: 0;
+  }
+}
+
+.tearable.nudge {
+  animation: nudge 0.4s ease-in-out;
+}
+
+@keyframes nudge {
+  25% {
+    transform: translateY(-6px);
+  }
+  75% {
+    transform: translateY(3px);
+  }
+}
+
+/* A promo card, alone in a spotlight. */
+.promo-reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  background: radial-gradient(
+    circle,
+    rgba(60, 40, 0, 0.85),
+    rgba(0, 0, 0, 0.92)
+  );
+  animation: fade-in 0.4s ease-out;
+}
+
+.promo-rays {
+  position: absolute;
+  width: 200vmax;
+  height: 200vmax;
+  background: repeating-conic-gradient(
+    rgba(255, 210, 58, 0.18) 0deg 10deg,
+    transparent 10deg 20deg
+  );
+  animation: spin 12s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.promo-title {
+  position: relative;
+  margin: 0;
+  font-size: clamp(30px, 6vw, 52px);
+  color: #ffe14a;
+  text-shadow: 0 0 24px #ffc21a;
+}
+
+.promo-card {
+  position: relative;
+  width: clamp(180px, 28vw, 270px);
+  border-radius: 9%/6.5%;
+  box-shadow: 0 0 40px 14px rgba(255, 194, 26, 0.75);
+  animation: promo-in 0.9s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+@keyframes promo-in {
+  from {
+    transform: scale(0.2) rotate(-200deg);
+    opacity: 0;
+  }
+}
+
+.promo-name {
+  position: relative;
+  margin: 0;
+  font-size: 19px;
+  color: #fff;
+  text-align: center;
+  max-width: 90vw;
+}
