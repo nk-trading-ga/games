@@ -18,6 +18,7 @@ import {
   cardId,
   futurize,
   randomCard,
+  specialCard,
   randomPromo,
   statsOf,
 } from "./dex";
@@ -148,6 +149,10 @@ class Game {
     for (let i = 0; i < PACKS.cards; i++) {
       const lucky = i === PACKS.cards - 1;
       let n = randomCard(lucky ? PACKS.luckyOdds : PACKS.odds, set);
+      // Sometimes the first card is a connecting or a perspective one.
+      if (i === 0 && Math.random() < PACKS.specialChance) {
+        n = specialCard(set) ?? n;
+      }
       // Now and then, a futuristic one: a robot from the future.
       if (Math.random() < (lucky ? FUTURE.luckyChance : FUTURE.packChance)) {
         n += FUTURE.offset;

@@ -1578,3 +1578,44 @@ body {
   font-weight: 700;
   color: #ffd84a;
 }
+
+/* A card with its beast alive on it (alive.ts): the face, with the beast's
+   3D picture clipped to the card's picture window over it. */
+.live-card {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.live-card-face {
+  display: block;
+  width: 100%;
+}
+
+.live-card-window {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 4.3%/6.7%;
+}
+
+/* The cards a card goes with, in the card's details. Connecting cards touch,
+   so their pictures join into one. */
+.detail-set {
+  display: flex;
+  gap: 8px;
+}
+
+.detail-set.joined {
+  gap: 0;
+}
+
+.detail-set-card {
+  width: 30%;
+  max-width: 120px;
+  border-radius: 9%/6.5%;
+}
+
+.detail-set-card.missing {
+  filter: grayscale(1) brightness(0.45);
+}

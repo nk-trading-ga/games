@@ -108,6 +108,29 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Places, live cards, connecting and perspective cards
+
+- **Places.** Every kind has a home painted behind it (`places.ts`): a volcano
+  for fire, the seaside for water, a forest, wind turbines, a desert canyon,
+  misty peaks, floating crystals, a dojo, a moonlit village, a graveyard, a
+  rainbow garden, a harbour. Each comes sunny for a cute first form and stormy
+  for an evolved or Mega one, and each card's number seeds where things go, so
+  no two cards are quite the same.
+- **Live cards.** Your beast on the home screen, and any card opened big, is
+  alive: the card is drawn without its beast and the beast stands in its
+  window in 3D, breathing, looking about, and every couple of seconds hopping,
+  spinning, roaring or lunging. Tap it to make it do one. `ALIVE` in
+  `src/config.ts`.
+- **Connecting cards 🔗.** Twelve sets of three (`LINKS` in `dex.ts`), one per
+  kind: three different beasts whose pictures are thirds of one wide scene,
+  so laid side by side they make one picture. A card's details show the whole
+  set.
+- **Perspective cards 👀.** Eight pairs (`PAIRS`): two beasts in one place. The
+  A side has the first in front and the second far off with its back to us;
+  the B side is the same place seen from the other side.
+- A pack's first card is one of these about one time in four
+  (`PACKS.specialChance`).
+
 ## Futuristic cards 🤖
 
 Any card can turn up **futuristic**, rarely: 4 in 100 cards in a booster pack,
@@ -212,7 +235,10 @@ happens in a sunny meadow arena with drifting pollen (`Stage.setMood("calm")`).
 Evolved and Mega beasts, futuristic ones and every boss keep their fangs, get a
 stormy red card background with ruined towers, and fight in the darkness city.
 
-Every beast has three forms. Each is bigger, has more puff and hits harder
+Every beast has three forms, and **each is a completely different shape**: a
+wolf might grow into a raptor and then a dragon, a shark into a squid and then
+a sea serpent (`EVOLVED_BODY` in `critters.ts`, two paths per body plan). Megas
+always have spikes. Each is bigger, has more puff and hits harder
 (`FORM_SCALE`, `FORM_PUFF`, `FORM_HIT` in `src/config.ts`):
 
 | First form | Evolved      | Mega Evolved      |
@@ -270,6 +296,8 @@ src/
   models.ts    the starters' five bodies, extra parts, patterns, toon and outline
   bodies.ts    seven more body plans, and where extras go on each
   cards.ts     card art drawn on a canvas, with a portrait rendered from the model
+  places.ts    the 24 scenes behind the beasts on cards: each kind's home, sunny or stormy
+  alive.ts     LiveCard: a card with its beast moving on it in 3D
   stage.ts     renderer, the darkness city and its storm, camera, particles
   battle.ts    one battle as a script: summon, turns, hits, faint
   moves.ts     what each move does, read from its name

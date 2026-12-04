@@ -9,8 +9,19 @@ import {
   rarityOf,
   type Critter,
 } from "./critters";
-import {BOSSES, CARD_COUNT, SETS, cardByNumber, cardId, statsOf} from "./dex";
+import {
+  BOSSES,
+  CARD_COUNT,
+  PAIRS,
+  SETS,
+  cardByNumber,
+  cardId,
+  linkOf,
+  pairOf,
+  statsOf,
+} from "./dex";
 import {BOX, FUTURE, PROMO} from "./config";
+import {LiveCard} from "./alive";
 
 // The screens between fights: home, booster packs, the card book, and a
 // card's details.
@@ -97,9 +108,8 @@ export class Menu {
     const row = el("div", "home-row", s);
     const mine = cardByNumber(c.active);
     const side = el("div", "home-active", row);
-    const img = el("img", "home-card", side);
-    img.src = this.art.url(mine);
-    img.alt = mine.name;
+    // Your beast, alive on its card.
+    new LiveCard(side, mine, this.art, "home-card");
     el("div", "home-caption", side, `Your beast: ${mine.name}`);
     const owned = Object.keys(c.owned).filter(n => +n <= CARD_COUNT).length;
     return new Promise(resolve => {
@@ -664,9 +674,7 @@ export class Menu {
         resolve();
       };
       this.button(box, "close-button", "✕", close);
-      const img = el("img", "detail-card", box);
-      img.src = this.art.url(critter);
-      img.alt = critter.name;
+      new LiveCard(box, critter, this.art, "detail-card");
       const info = el("div", "detail-info", box);
       const n = cardId(critter);
       const rarity = rarityOf(critter);
@@ -694,6 +702,30 @@ export class Menu {
         el("span", "detail-value", table, v);
       }
       el("p", "detail-blurb", info, critter.blurb);
+      // The cards it goes with: a connecting set side by side, so its picture
+      // joins up, or both sides of a perspective pair.
+      const link = critter.future || critter.promo ? undefined : linkOf(n);
+      const pair = critter.future || critter.promo ? undefined : pairOf(n);
+      const set = link ? link.cards : pair ? PAIRS[pair.pair] : undefined;
+      if (set) {
+        el(
+          "div",
+          "detail-key",
+          info,
+          link
+            ? "🔗 Connecting cards: put all 3 side by side!"
+            : "👀 Perspective cards: the same place from both sides!",
+        );
+        const row = el("div", link ? "detail-set joined" : "detail-set", info);
+        for (const m of set) {
+          const im = el("img", "detail-set-card", row);
+          im.src = this.art.url(cardByNumber(m));
+          im.alt = "";
+          if (!(c.owned[m] ?? 0)) {
+            im.classList.add("missing");
+          }
+        }
+      }
       const moves = el("div", "detail-moves", info);
       for (const m of critter.moves) {
         el("div", "detail-move", moves, `${m.icon} ${m.name}`);

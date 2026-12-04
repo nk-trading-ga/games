@@ -69,6 +69,8 @@ export interface Form {
   light: number;
   look?: Look;
   extras?: number;
+  /** Its own body plan, if not the usual one for its path (EVOLVED_BODY). */
+  body?: Body;
 }
 
 /**
@@ -417,14 +419,74 @@ export function atForm(critter: Critter, form: number): Critter {
   if (form <= base.form) {
     return base;
   }
-  const evolved = base.evolutions[Math.min(form, 2) - 1];
+  const f = Math.min(form, 2);
+  const evolved = base.evolutions[f - 1];
   return {
     ...base,
     ...evolved,
+    // Every evolution takes a whole new shape, not just a bigger one.
+    body: evolved.body ?? EVOLVED_BODY[base.body][base.index % 2][f - 1],
     extras: base.extras | (evolved.extras ?? 0),
     form,
   };
 }
+
+/**
+ * The shape each body plan grows into when it evolves, and then when it Mega
+ * Evolves: two paths each, so not every wolf grows up the same. Every step is
+ * a different body plan from the one before, and the Megas are spread over
+ * nearly all of them so the bosses, which are Megas, can look unalike.
+ */
+const EVOLVED_BODY: Record<Body, readonly [[Body, Body], [Body, Body]]> = {
+  wolf: [
+    ["raptor", "dragon"],
+    ["ape", "spider"],
+  ],
+  shark: [
+    ["squid", "serpent"],
+    ["serpent", "scorpion"],
+  ],
+  giant: [
+    ["ape", "golem"],
+    ["golem", "raptor"],
+  ],
+  scorpion: [
+    ["spider", "giant"],
+    ["raptor", "wolf"],
+  ],
+  golem: [
+    ["turtle", "dragon"],
+    ["giant", "scorpion"],
+  ],
+  dragon: [
+    ["raptor", "giant"],
+    ["serpent", "ape"],
+  ],
+  serpent: [
+    ["dragon", "squid"],
+    ["raptor", "spider"],
+  ],
+  raptor: [
+    ["wolf", "dragon"],
+    ["scorpion", "giant"],
+  ],
+  spider: [
+    ["scorpion", "squid"],
+    ["ape", "wolf"],
+  ],
+  turtle: [
+    ["golem", "shark"],
+    ["shark", "serpent"],
+  ],
+  ape: [
+    ["wolf", "giant"],
+    ["golem", "raptor"],
+  ],
+  squid: [
+    ["shark", "serpent"],
+    ["spider", "dragon"],
+  ],
+};
 
 /**
  * Every species: the five starters, then everything dex.ts generates. Index i

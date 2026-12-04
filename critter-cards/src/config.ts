@@ -188,6 +188,11 @@ export const PACKS = {
   start: 3,
   perWin: 1,
   forChampion: 3,
+  /**
+   * The chance a pack's first card is a connecting or a perspective one (see
+   * LINKS and PAIRS in dex.ts) — about one pack in four.
+   */
+  specialChance: 0.25,
 };
 
 export const HUNT = {
@@ -304,4 +309,17 @@ export const PROMO = {
   offset: 20000,
   /** How many promo cards there are. */
   count: 12,
+};
+
+export const ALIVE = {
+  /** The live beast's picture, in pixels square. */
+  pixels: 384,
+  /** Its idle bounce: how high, as a fraction of its height, and how fast. */
+  bounce: 0.04,
+  bounceRate: 3,
+  /** How far it turns its head to look about, in radians. */
+  look: 0.35,
+  /** How long a hop, spin, roar or lunge takes, and the gap between them. */
+  actionTime: 0.9,
+  gap: [1.6, 3.2] as const,
 };

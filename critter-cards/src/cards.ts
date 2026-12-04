@@ -11,7 +11,8 @@ import {
   type Critter,
 } from "./critters";
 import {buildCritter} from "./models";
-import {NEON, cardByNumber, type CardSet} from "./dex";
+import {NEON, cardByNumber, linkOf, pairOf, type CardSet} from "./dex";
+import {paintPlace} from "./places";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
 
 // The cards: their art, drawn on a canvas and used twice — as the picture on
@@ -50,7 +51,7 @@ let portraitRig:
  * background so the card's colour shows through behind it. The renderer is
  * kept, since cards are drawn all the time now: in packs, in the book.
  */
-function portrait(critter: Critter): HTMLCanvasElement {
+function portrait(critter: Critter, back = false): HTMLCanvasElement {
   if (!portraitRig) {
     const renderer = new THREE.WebGLRenderer({
       alpha: true,
@@ -83,6 +84,8 @@ function portrait(critter: Critter): HTMLCanvasElement {
   const box = new THREE.Box3().setFromObject(model.group);
   const tall = Math.max(box.max.y / 1.9, (box.max.x - box.min.x) / 2.2, 1);
   model.group.scale.setScalar(1 / tall);
+  // Seen from behind, for the beast far off on a perspective card.
+  model.group.rotation.y = back ? Math.PI : 0;
   scene.add(model.group);
   renderer.render(scene, camera);
   const canvas = document.createElement("canvas");
@@ -102,135 +105,6 @@ function portrait(critter: Critter): HTMLCanvasElement {
 /** Which card art goes with a beast in a form. */
 export function cardKey(critter: Critter): string {
   return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}${critter.promo ? `:promo${critter.promo}` : ""}`;
-}
-
-/** A sunny meadow: blue sky, a sun, soft clouds, green hills, flowers. */
-function peaceful(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): void {
-  const sky = g.createLinearGradient(0, y, 0, y + h);
-  sky.addColorStop(0, "#7cc8ff");
-  sky.addColorStop(0.6, "#d8f0ff");
-  g.fillStyle = sky;
-  g.fillRect(x, y, w, h);
-  const sun = g.createRadialGradient(
-    x + w * 0.82,
-    y + h * 0.2,
-    4,
-    x + w * 0.82,
-    y + h * 0.2,
-    46,
-  );
-  sun.addColorStop(0, "#fffbe0");
-  sun.addColorStop(0.35, "#ffe88a");
-  sun.addColorStop(1, "rgba(255,232,138,0)");
-  g.fillStyle = sun;
-  g.fillRect(x, y, w, h);
-  g.fillStyle = "rgba(255,255,255,0.9)";
-  for (const [cx, cy, r] of [
-    [0.2, 0.18, 14],
-    [0.28, 0.15, 18],
-    [0.36, 0.19, 13],
-    [0.58, 0.3, 11],
-    [0.64, 0.27, 14],
-  ]) {
-    g.beginPath();
-    g.arc(x + w * cx, y + h * cy, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  // Rolling hills, far and near.
-  g.fillStyle = "#8fd06a";
-  g.beginPath();
-  g.moveTo(x, y + h * 0.62);
-  g.quadraticCurveTo(x + w * 0.3, y + h * 0.48, x + w * 0.6, y + h * 0.6);
-  g.quadraticCurveTo(x + w * 0.85, y + h * 0.5, x + w, y + h * 0.58);
-  g.lineTo(x + w, y + h);
-  g.lineTo(x, y + h);
-  g.fill();
-  g.fillStyle = "#5cbf4a";
-  g.beginPath();
-  g.moveTo(x, y + h * 0.75);
-  g.quadraticCurveTo(x + w * 0.5, y + h * 0.66, x + w, y + h * 0.76);
-  g.lineTo(x + w, y + h);
-  g.lineTo(x, y + h);
-  g.fill();
-  // Flowers dotted over the grass.
-  const colours = ["#ff7fb8", "#ffd84a", "#ffffff", "#b08aff"];
-  for (let i = 0; i < 26; i++) {
-    const fx = x + (((i * 37) % 100) / 100) * w;
-    const fy = y + h * (0.78 + ((i * 53) % 20) / 100);
-    g.fillStyle = colours[i % colours.length];
-    g.beginPath();
-    g.arc(fx, fy, 2.6, 0, Math.PI * 2);
-    g.fill();
-  }
-}
-
-/** A dark wasteland: a red storm sky, lightning, broken towers, embers. */
-function fearsome(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): void {
-  const sky = g.createLinearGradient(0, y, 0, y + h);
-  sky.addColorStop(0, "#1a0610");
-  sky.addColorStop(0.55, "#6a1408");
-  sky.addColorStop(1, "#ff6a1f");
-  g.fillStyle = sky;
-  g.fillRect(x, y, w, h);
-  // Storm clouds rolling over.
-  g.fillStyle = "rgba(20,8,14,0.85)";
-  for (let i = 0; i < 9; i++) {
-    g.beginPath();
-    g.arc(
-      x + (i / 8) * w,
-      y + 8 + (i % 3) * 7,
-      22 + (i % 2) * 8,
-      0,
-      Math.PI * 2,
-    );
-    g.fill();
-  }
-  // A fork of lightning.
-  g.strokeStyle = "#e8f4ff";
-  g.lineWidth = 2.5;
-  g.shadowColor = "#9ad8ff";
-  g.shadowBlur = 10;
-  g.beginPath();
-  g.moveTo(x + w * 0.18, y + 18);
-  g.lineTo(x + w * 0.24, y + h * 0.3);
-  g.lineTo(x + w * 0.19, y + h * 0.36);
-  g.lineTo(x + w * 0.27, y + h * 0.58);
-  g.stroke();
-  g.shadowBlur = 0;
-  // Ruined towers black against the fire.
-  g.fillStyle = "#14080c";
-  const towers = [0.04, 0.12, 0.3, 0.62, 0.74, 0.88];
-  towers.forEach((tx, i) => {
-    const th = h * (0.25 + ((i * 7) % 5) * 0.06);
-    g.fillRect(x + w * tx, y + h - th, w * 0.08, th);
-    g.fillRect(x + w * tx + w * 0.02, y + h - th - 8, w * 0.03, 8);
-  });
-  g.fillStyle = "#2a0a08";
-  g.fillRect(x, y + h * 0.86, w, h * 0.14);
-  // Embers drifting up.
-  g.fillStyle = "#ffb04a";
-  for (let i = 0; i < 22; i++) {
-    g.globalAlpha = 0.5 + (i % 3) * 0.2;
-    g.fillRect(
-      x + (((i * 41) % 100) / 100) * w,
-      y + h * (0.35 + ((i * 29) % 55) / 100),
-      2,
-      2,
-    );
-  }
-  g.globalAlpha = 1;
 }
 
 function roundRect(
@@ -262,7 +136,16 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
   return lines;
 }
 
-function drawFace(critter: Critter, picture: HTMLCanvasElement) {
+/**
+ * A card's face. `picture` is the beast; with none, the card is drawn without
+ * it, for a live beast to stand in its place (see LiveCard). `behind` is the
+ * other beast on a perspective card, seen from the back, far off.
+ */
+function drawFace(
+  critter: Critter,
+  picture: HTMLCanvasElement | null,
+  behind?: HTMLCanvasElement,
+) {
   const W = CARD.artWidth;
   const H = CARD.artHeight;
   const canvas = document.createElement("canvas");
@@ -396,16 +279,68 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   g.fillStyle = glow;
   roundRect(g, wx, wy, ww, wh, 12);
   g.fill();
-  // Where it lives: a cute first form in a sunny meadow, a fierce one in a
-  // stormy, burning wasteland.
+  // Where it lives: its kind's home, sunny for a cute first form and stormy
+  // for a fierce one. A connecting card shows its third of a scene three
+  // cards wide; both cards of a perspective pair show the first beast's home.
+  const n = cardNumber(critter);
+  const link = future || promo ? undefined : linkOf(n);
+  const pair = future || promo ? undefined : pairOf(n);
   if (!future && !promo) {
     g.save();
     roundRect(g, wx, wy, ww, wh, 12);
     g.clip();
-    if (critter.form === 0) {
-      peaceful(g, wx, wy, ww, wh);
+    if (link) {
+      paintPlace(
+        g,
+        critter.kind,
+        critter.form > 0,
+        1000 + link.group,
+        wx - link.part * ww,
+        wy,
+        ww * 3,
+        wh,
+        3,
+      );
+    } else if (pair) {
+      const home = cardByNumber(pair.place);
+      paintPlace(
+        g,
+        home.kind,
+        critter.form > 0,
+        2000 + pair.pair,
+        wx,
+        wy,
+        ww,
+        wh,
+      );
     } else {
-      fearsome(g, wx, wy, ww, wh);
+      paintPlace(g, critter.kind, critter.form > 0, n, wx, wy, ww, wh);
+    }
+    if (critter.form > 0) {
+      // A fierce one's home is dark: a pool of its own light behind it, so it
+      // stands out against the storm.
+      const pool = g.createRadialGradient(
+        W / 2,
+        wy + wh * 0.6,
+        4,
+        W / 2,
+        wy + wh * 0.6,
+        wh * 0.55,
+      );
+      pool.addColorStop(0, css(critter.light));
+      pool.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = 0.55;
+      g.fillStyle = pool;
+      g.fillRect(wx, wy, ww, wh);
+      g.globalAlpha = 1;
+    }
+    if (behind) {
+      // The other beast, far off with its back to us, a little hazy.
+      const far = wh * 0.52;
+      const fx = pair?.first ? wx + ww - far * 0.95 : wx - far * 0.05;
+      g.drawImage(behind, fx, wy + wh * 0.12, far, far);
+      g.fillStyle = "rgba(255,255,255,0.12)";
+      g.fillRect(fx, wy, far, wh);
     }
     g.restore();
   }
@@ -435,8 +370,26 @@ function drawFace(critter: Critter, picture: HTMLCanvasElement) {
   roundRect(g, wx, wy, ww, wh, 12);
   g.clip();
   const size = wh * 1.1;
-  g.drawImage(picture, W / 2 - size / 2, wy - wh * 0.06, size, size);
+  if (picture) {
+    g.drawImage(picture, W / 2 - size / 2, wy - wh * 0.06, size, size);
+  }
   g.restore();
+  // A tag in the corner for a card that goes with others.
+  const tag = link
+    ? `🔗 ${link.part + 1} of 3`
+    : pair
+      ? `👀 ${pair.first ? "A" : "B"} side`
+      : "";
+  if (tag) {
+    g.font = `bold 13px ${FONT}`;
+    const tw = g.measureText(tag).width + 16;
+    g.fillStyle = "rgba(20,14,30,0.75)";
+    roundRect(g, wx + 6, wy + 6, tw, 22, 11);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.textBaseline = "middle";
+    g.fillText(tag, wx + 14, wy + 17);
+  }
   g.strokeStyle = future ? neon : mega ? "#ffd23a" : "rgba(255,255,255,0.9)";
   g.lineWidth = 4;
   roundRect(g, wx, wy, ww, wh, 12);
@@ -599,11 +552,34 @@ export class CardArt {
       // Seen again: to the back of the queue, so it's the last to be dropped.
       this.faces.delete(key);
     } else {
-      face = drawFace(critter, portrait(critter));
+      face = drawFace(critter, portrait(critter), this.behind(critter));
     }
     this.faces.set(key, face);
     trim(this.faces);
     return face;
+  }
+
+  /** On a perspective card, the other beast, seen from behind. */
+  private behind(critter: Critter): HTMLCanvasElement | undefined {
+    if (critter.future || critter.promo) {
+      return undefined;
+    }
+    const pair = pairOf(cardNumber(critter));
+    return pair ? portrait(cardByNumber(pair.other), true) : undefined;
+  }
+
+  /** A card with no beast on it, for a live one to stand on (LiveCard). */
+  bareUrl(critter: Critter): string {
+    const key = `bare:${cardKey(critter)}`;
+    let url = this.urls.get(key);
+    if (url) {
+      this.urls.delete(key);
+    } else {
+      url = drawFace(critter, null, this.behind(critter)).toDataURL();
+    }
+    this.urls.set(key, url);
+    trim(this.urls);
+    return url;
   }
 
   /** The same, as a picture an <img> can show. */

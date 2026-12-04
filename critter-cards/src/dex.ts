@@ -486,7 +486,9 @@ function makeSpecies(index: number, used: Set<string>): Critter {
       colour: mega,
       light: mix(looks[2].accent, 0xffffff, 0.2),
       look: looks[2],
-      extras: addExtra(addExtra(extras, EXTRA.wings), EXTRA.horns),
+      // Spikes too, always: a Mega should look its fiercest.
+      extras:
+        addExtra(addExtra(extras, EXTRA.wings), EXTRA.horns) | EXTRA.spikes,
     },
   ];
   const bump = pick(BUMP[body]);
@@ -931,19 +933,115 @@ const BOSS_TITLES: Record<Kind, string> = {
 };
 
 export const BOSSES: ReadonlyArray<BossDef> = [
-  ...KINDS.map((kind, i) => {
-    // A generated beast of each kind in its Mega form, each on a different
-    // body plan so no two bosses look alike.
-    const body = BODIES[i % BODIES.length];
-    const big = SPECIES.find(
-      c =>
-        c.index >= CRITTERS.length &&
-        c.tier < 4 &&
-        c.kind === kind &&
-        c.body === body,
-    );
-    const species = big ?? SPECIES[CRITTERS.length];
-    return {n: species.index * 3 + 3, title: BOSS_TITLES[kind]};
-  }),
+  ...(() => {
+    // A generated beast of each kind in its Mega form, each Mega on a body
+    // plan no earlier boss has, where one can be found, so they look unalike.
+    const used = new Set<Body>();
+    return KINDS.map(kind => {
+      const kin = SPECIES.filter(
+        c => c.index >= CRITTERS.length && c.tier < 4 && c.kind === kind,
+      );
+      const species =
+        kin.find(c => !used.has(atForm(c, 2).body)) ??
+        kin[0] ??
+        SPECIES[CRITTERS.length];
+      used.add(atForm(species, 2).body);
+      return {n: species.index * 3 + 3, title: BOSS_TITLES[kind]};
+    });
+  })(),
   {n: CARD_COUNT, title: "Ruler of the Darkness"},
 ];
+
+/** The first species from `lo` on that is of kind number `k`. */
+function firstOfKind(lo: number, k: number): number {
+  return lo + ((((k - lo) % KINDS.length) + KINDS.length) % KINDS.length);
+}
+
+/** Which set a species' cards are in: each set has a third of them. */
+const SET_SPECIES = Math.floor(DEX.species / SETS.length);
+
+/**
+ * Connecting cards: three cards of one kind and form, in one set, whose
+ * pictures join into one wide scene when they are laid side by side. One
+ * group for every kind; the place, sunny or stormy, is that kind's home.
+ */
+export const LINKS: ReadonlyArray<ReadonlyArray<number>> = KINDS.map((_, k) => {
+  const set = k % SETS.length;
+  const start = firstOfKind(SET_SPECIES * set + CRITTERS.length, k);
+  const form = k % 3;
+  // Species two body plans apart, so the three beasts in the one scene are
+  // three different shapes.
+  return [0, 1, 2].map(j => (start + j * 24) * 3 + form + 1);
+});
+
+/**
+ * Perspective cards: two beasts meeting in one place, on two cards. On the
+ * first the first beast is in front and the second behind it, far off, with
+ * its back to us; the second card is the same scene seen from the other side.
+ * As [kind of the first, kind of the second, form], in turn through the sets.
+ */
+const PAIR_KINDS: ReadonlyArray<readonly [number, number, number]> = [
+  [0, 1, 0],
+  [2, 0, 2],
+  [3, 1, 1],
+  [8, 6, 0],
+  [9, 7, 2],
+  [10, 11, 0],
+  [4, 5, 1],
+  [11, 8, 2],
+];
+
+export const PAIRS: ReadonlyArray<readonly [number, number]> = PAIR_KINDS.map(
+  ([a, b, form], j) => {
+    // Clear of the connecting cards, which use the first 65 of each set, and
+    // the second beast a body plan on from the first, so they look unalike.
+    const lo = SET_SPECIES * (j % SETS.length) + 70;
+    const first = firstOfKind(lo, a);
+    let second = firstOfKind(lo + 12, b);
+    // Evolved, two beasts can still grow into one shape: then the next one.
+    if (
+      atForm(SPECIES[second], form).body === atForm(SPECIES[first], form).body
+    ) {
+      second += KINDS.length;
+    }
+    return [first * 3 + form + 1, second * 3 + form + 1] as const;
+  },
+);
+
+/** The connecting group a card is in, and its place in it, if it is in one. */
+export function linkOf(
+  n: number,
+): {group: number; part: number; cards: ReadonlyArray<number>} | undefined {
+  for (let group = 0; group < LINKS.length; group++) {
+    const part = LINKS[group].indexOf(n);
+    if (part >= 0) {
+      return {group, part, cards: LINKS[group]};
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The perspective pair a card is in: the other card, which beast's home the
+ * scene is (the first's), and whether this card is the first.
+ */
+export function pairOf(
+  n: number,
+): {other: number; place: number; first: boolean; pair: number} | undefined {
+  for (let pair = 0; pair < PAIRS.length; pair++) {
+    const [a, b] = PAIRS[pair];
+    if (n === a || n === b) {
+      return {other: n === a ? b : a, place: a, first: n === a, pair};
+    }
+  }
+  return undefined;
+}
+
+/** A random connecting or perspective card from a set, for a pack. */
+export function specialCard(set: number): number | undefined {
+  const {from, to} = SETS[set] ?? SETS[0];
+  const all = [...LINKS.flat(), ...PAIRS.flat()].filter(
+    n => n >= from && n <= to,
+  );
+  return all.length ? all[Math.floor(Math.random() * all.length)] : undefined;
+}
