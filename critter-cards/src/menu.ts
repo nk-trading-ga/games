@@ -122,13 +122,20 @@ export class Menu {
         return b;
       };
       const boss = Math.min(c.bosses, BOSSES.length - 1);
-      big(
+      const bossButton = big(
         "boss",
         "👹",
         "Boss Battles",
         c.bosses >= BOSSES.length
           ? "You beat them all! Fight them again"
           : `Boss ${boss + 1} of ${BOSSES.length}: ${BOSSES[boss].title}`,
+      );
+      // How close the next booster box is: only boss wins in a row count.
+      el(
+        "span",
+        "box-streak",
+        bossButton.querySelector<HTMLElement>(".home-words") ?? bossButton,
+        `${"🔥".repeat(c.bossStreak)}${"⚫".repeat(BOX.streak - c.bossStreak)} Win ${BOX.streak} boss battles in a row for a 📦 booster box!`,
       );
       big("fight", "⚔️", "Fight Trainers", "Win packs and Critter Balls");
       big("versus", "👫", "2 Players", "Fight a friend on this iPad");

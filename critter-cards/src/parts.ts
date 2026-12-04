@@ -20,6 +20,11 @@ export class Parts {
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly e = new THREE.Euler();
+  /**
+   * A cute first form: big sparkly anime eyes and rosy cheeks, no scowl, no
+   * fangs, no claws. Evolved and Mega forms leave it off and look fierce.
+   */
+  cute = false;
 
   add(
     source: THREE.BufferGeometry,
@@ -84,6 +89,10 @@ export class Parts {
    * -1 for the left eye and 1 for the right.
    */
   eye(at: V3, r: number, glow: number, brow: number, side: number): void {
+    if (this.cute) {
+      this.animeEye(at, r * 1.55, glow, side);
+      return;
+    }
     this.ball(glow, at, [r, r * 0.72, r * 0.6]);
     this.ball(
       PUPIL,
@@ -121,12 +130,58 @@ export class Parts {
   }
 
   /** A fang, pointing down from the top jaw (or up, with `up`). */
+  /**
+   * An anime eye: a tall white oval, a big coloured iris with a dark pupil,
+   * two bright highlights, a lash line over the top, and a rosy cheek under.
+   */
+  private animeEye(at: V3, r: number, iris: number, side: number): void {
+    const [x, y, z] = at;
+    this.ball(0xffffff, [x, y, z], [r * 0.8, r, r * 0.55]);
+    this.ball(
+      iris,
+      [x, y - r * 0.08, z + r * 0.3],
+      [r * 0.62, r * 0.78, r * 0.35],
+    );
+    this.ball(
+      PUPIL,
+      [x, y - r * 0.1, z + r * 0.45],
+      [r * 0.34, r * 0.46, r * 0.22],
+    );
+    this.ball(
+      0xffffff,
+      [x + side * r * 0.2, y + r * 0.3, z + r * 0.62],
+      r * 0.22,
+    );
+    this.ball(
+      0xffffff,
+      [x - side * r * 0.22, y - r * 0.35, z + r * 0.6],
+      r * 0.1,
+    );
+    this.add(
+      new THREE.TorusGeometry(r * 0.8, r * 0.12, 6, 16, Math.PI),
+      PUPIL,
+      [x, y + r * 0.08, z + r * 0.12],
+      [1, 1.15, 1],
+    );
+    this.ball(
+      0xff8fb0,
+      [x + side * r * 0.75, y - r * 1.15, z - r * 0.05],
+      [r * 0.45, r * 0.25, r * 0.12],
+    );
+  }
+
   fang(at: V3, r: number, h: number, up = false): void {
+    if (this.cute) {
+      return;
+    }
     this.cone(FANG, at, r, h, up ? [0, 0, 0] : [Math.PI, 0, 0]);
   }
 
   /** Three claws poking forward out of a foot or a fist. */
   claws(at: V3, size: number, tilt = 0): void {
+    if (this.cute) {
+      return;
+    }
     for (const dx of [-1, 0, 1]) {
       this.cone(
         FANG,

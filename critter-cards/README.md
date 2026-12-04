@@ -70,12 +70,14 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
   card #1000. A boss win counts toward evolving. Numbers are `BOSS` in
   `src/config.ts`.
 - **⚔️ Fight Trainers** — the four fights. Each win gives a booster pack and 2
-  Critter Balls; beating all four gives 3 more packs.
+  Critter Balls; beating all four gives 3 more packs and a 📦 booster box.
   Bosses are hard on purpose: it takes a Mega beast, and an enraged boss
   sometimes attacks twice in one turn. Win **3 boss battles in a row** for a
   **📦 booster box** — 8 booster packs and 5 bonus cards, the first Legendary or
   better and one of them futuristic (`BOX` in `src/config.ts`). Losing a boss
-  battle starts the streak again; the boss screen shows it as three flames.
+  battle starts the streak again. The streak shows as flames on the home screen's
+  Boss Battles button and on the boss screen, and a box won gets a screen of
+  its own, so it can't be missed.
 - **👫 2 Players** — two people on one iPad. Each picks a beast from the
   cards on it, a coin toss says who goes first, and they take turns tapping
   their moves; a bubble over the moves says whose turn it is, blue for
@@ -202,6 +204,13 @@ and there is a boss for each kind — thirteen bosses with the Darkness King.
 A ghost hit leaves its target shivering, pale and chilled.
 
 ## Evolution and Mega Evolution
+
+**Cute, then fearsome.** A first form is cute: big shiny anime eyes with
+highlights and blush, no fangs or claws, a chubbier build (`parts.cute`, set in
+`buildCritter`). Its card's picture is a sunny meadow, and a battle against one
+happens in a sunny meadow arena with drifting pollen (`Stage.setMood("calm")`).
+Evolved and Mega beasts, futuristic ones and every boss keep their fangs, get a
+stormy red card background with ruined towers, and fight in the darkness city.
 
 Every beast has three forms. Each is bigger, has more puff and hits harder
 (`FORM_SCALE`, `FORM_PUFF`, `FORM_HIT` in `src/config.ts`):

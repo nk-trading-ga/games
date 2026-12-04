@@ -897,6 +897,8 @@ function chromed(g: THREE.BufferGeometry): void {
 
 export function buildCritter(c: Critter): CritterModel {
   const parts = new Parts();
+  const cute = c.form === 0 && !c.future && !c.promo;
+  parts.cute = cute;
   BUILDERS[c.body](parts, c);
   addPattern(parts, c);
   addExtras(parts, c);
@@ -906,10 +908,12 @@ export function buildCritter(c: Critter): CritterModel {
   // Each form is bigger than the last, still standing on y = 0; and each
   // species is stretched its own way, wider or taller than its body plan.
   const grow = (FORM_SCALE[c.form] ?? 1) * (c.tier >= 4 ? 1.25 : 1);
+  // A cute one is a little rounder: squatter and chubbier.
+  const chub = cute ? 1.07 : 1;
   const stretch = new THREE.Vector3(
-    grow * c.shape.wide,
-    grow * c.shape.tall,
-    grow * (0.5 + c.shape.wide / 2),
+    grow * c.shape.wide * chub,
+    grow * c.shape.tall * (cute ? 0.94 : 1),
+    grow * (0.5 + c.shape.wide / 2) * chub,
   );
   geometry.scale(stretch.x, stretch.y, stretch.z);
   geometry.computeBoundingSphere();

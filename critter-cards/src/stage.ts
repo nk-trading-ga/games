@@ -72,6 +72,13 @@ export class Stage {
   private readonly sky: THREE.HemisphereLight;
   private readonly moon: THREE.DirectionalLight;
   private readonly fogColour = new THREE.Color(0x221a36);
+  /** The darkness city, and the sunny meadow: one shown at a time. */
+  private readonly dark = new THREE.Group();
+  private readonly calm = new THREE.Group();
+  private mood: "dark" | "calm" = "dark";
+  /** The lights' brightness when no flash is lighting things up. */
+  private skyBase = 1.2;
+  private moonBase = 1.9;
   private readonly flashColour = new THREE.Color(0x8f86c8);
   private readonly rng = mulberry(11);
   private nextStrike = 2;
@@ -130,9 +137,12 @@ export class Stage {
     this.scene.environmentIntensity = 0.45;
     pmrem.dispose();
 
+    this.scene.add(this.dark, this.calm);
     this.buildSky();
     this.buildArena();
     this.buildCity();
+    this.buildMeadow();
+    this.calm.visible = false;
     const {lines, drops} = this.buildRain();
     this.rain = lines;
     this.drops = drops;
@@ -171,7 +181,7 @@ export class Stage {
       }),
     );
     dome.renderOrder = -1;
-    this.scene.add(dome);
+    this.dark.add(dome);
 
     // Low storm clouds, lit by the lightning like everything else.
     const clouds = new Parts();
@@ -190,7 +200,7 @@ export class Stage {
         );
       }
     }
-    this.scene.add(
+    this.dark.add(
       new THREE.Mesh(
         clouds.build(),
         new THREE.MeshLambertMaterial({vertexColors: true}),
@@ -205,7 +215,7 @@ export class Stage {
     );
     street.rotation.x = -Math.PI / 2;
     street.position.y = CITY.streetLevel;
-    this.scene.add(street);
+    this.dark.add(street);
 
     // A round floor of dark stone on the roof, and the tower it stands on
     // going all the way down to the street.
@@ -258,7 +268,7 @@ export class Stage {
       ]);
       lamps.push(new THREE.Vector3(x, 2.95, z));
     }
-    this.scene.add(outlined(p.build()));
+    this.dark.add(outlined(p.build()));
 
     // Neon on the floor: a ring under each beast — blue for yours, red for
     // theirs — and a purple line between them, all stood 0.01 proud of the
@@ -298,7 +308,7 @@ export class Stage {
         at.z,
       ]);
     }
-    this.scene.add(glowing(neon.build()));
+    this.dark.add(glowing(neon.build()));
   }
 
   /** Towers in a ring, with windows lit here and there. */
@@ -372,8 +382,8 @@ export class Stage {
         }
       }
     }
-    this.scene.add(outlined(towers.build()));
-    this.scene.add(glowing(windows.build()));
+    this.dark.add(outlined(towers.build()));
+    this.dark.add(glowing(windows.build()));
   }
 
   private buildRain(): {lines: THREE.LineSegments; drops: Float32Array} {
@@ -396,7 +406,7 @@ export class Stage {
       }),
     );
     lines.frustumCulled = false;
-    this.scene.add(lines);
+    this.dark.add(lines);
     return {lines, drops};
   }
 
@@ -477,6 +487,25 @@ export class Stage {
 
   private storm(dt: number): void {
     this.nextStrike -= dt;
+    if (this.mood === "calm") {
+      // No storm over the meadow: just pollen drifting in the sun.
+      this.nextStrike = Math.max(this.nextStrike, 1);
+      if (Math.random() < 0.3) {
+        this.glow.emit({
+          at: new THREE.Vector3(
+            (Math.random() - 0.5) * 14,
+            0.3 + Math.random() * 2.5,
+            (Math.random() - 0.5) * 10,
+          ),
+          vel: new THREE.Vector3(0.3, 0.1, 0),
+          spread: 0.2,
+          life: [2, 3],
+          size: [0.06, 0.06],
+          color: [0xfff2a8, 0xffffff],
+          alpha: [0.6, 0],
+        });
+      }
+    }
     if (this.nextStrike <= 0) {
       this.strike();
       const [lo, hi] = this.wild ? BOSS.stormGap : STORM.gap;
@@ -501,8 +530,8 @@ export class Stage {
     // The flash: the whole sky and every lit thing brighter for a moment.
     this.flashLeft = Math.max(0, this.flashLeft - dt);
     const f = (this.flashLeft / STORM.flash) ** 2;
-    this.sky.intensity = 1.2 + f * 4;
-    this.moon.intensity = 1.9 + f * 2;
+    this.sky.intensity = this.skyBase + f * 4;
+    this.moon.intensity = this.moonBase + f * 2;
     const bg = this.scene.background as THREE.Color;
     bg.copy(this.fogColour).lerp(this.flashColour, f * 0.8);
     (this.scene.fog as THREE.Fog).color.copy(bg);
@@ -522,6 +551,189 @@ export class Stage {
       }
     }
     this.rain.geometry.attributes.position.needsUpdate = true;
+  }
+
+  /**
+   * Where the fight happens: the darkness city, stormy and lit by neon, or a
+   * sunny meadow, peaceful, for a cute first-form beast.
+   */
+  setMood(mood: "dark" | "calm"): void {
+    if (mood === this.mood) {
+      return;
+    }
+    this.mood = mood;
+    const calm = mood === "calm";
+    this.dark.visible = !calm;
+    this.calm.visible = calm;
+    this.fogColour.setHex(calm ? 0xcfeaff : 0x221a36);
+    this.flashColour.setHex(calm ? 0xffffff : 0x8f86c8);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = calm ? 30 : 22;
+    fog.far = calm ? 90 : 70;
+    this.sky.color.setHex(calm ? 0xffffff : 0x9aa0e0);
+    this.sky.groundColor.setHex(calm ? 0x6f9a5a : 0x1a1626);
+    this.skyBase = calm ? 1.5 : 1.2;
+    this.moon.color.setHex(calm ? 0xfff0d0 : 0xc8d0ff);
+    this.moonBase = calm ? 2.3 : 1.9;
+    this.scene.environmentIntensity = calm ? 0.8 : 0.45;
+  }
+
+  /** A sunny meadow: a round lawn ringed with flowers, trees, hills, sky. */
+  private buildMeadow(): void {
+    const geo = new THREE.SphereGeometry(90, 32, 16);
+    const pos = geo.attributes.position;
+    const top = new THREE.Color(0x4aa8f0);
+    const low = new THREE.Color(0xdcf2ff);
+    const paint = new Float32Array(pos.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const h = Math.max(0, pos.getY(i) / 90);
+      c.copy(low).lerp(top, Math.sqrt(h));
+      paint.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(paint, 3));
+    const dome = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.BackSide,
+        fog: false,
+        depthWrite: false,
+      }),
+    );
+    dome.renderOrder = -1;
+    this.calm.add(dome);
+    // The sun, low over the hills: bright enough to glow.
+    const sun = new THREE.Mesh(
+      new THREE.SphereGeometry(3, 16, 12),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(3, 2.8, 2),
+        fog: false,
+      }),
+    );
+    sun.position.set(30, 22, -60);
+    this.calm.add(sun);
+
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(90, 48),
+      new THREE.MeshLambertMaterial({color: 0x7cc96a}),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.3;
+    this.calm.add(ground);
+
+    const p = new Parts();
+    p.add(
+      new THREE.CylinderGeometry(ARENA.radius, ARENA.radius + 0.2, 0.3, 48),
+      0x9ad97f,
+      [0, -0.15, 0],
+    );
+    p.add(
+      new THREE.CylinderGeometry(
+        ARENA.radius + 0.2,
+        ARENA.radius + 0.35,
+        0.12,
+        48,
+      ),
+      0xd9c08a,
+      [0, -0.24, 0],
+    );
+    for (const spot of [ARENA.playerSpot, ARENA.foeSpot]) {
+      // Stood 0.01 proud of the lawn, which it would otherwise z-fight.
+      p.add(new THREE.CylinderGeometry(1.05, 1.05, 0.02, 40), 0xd6f5c4, [
+        spot.x,
+        0.01,
+        spot.z,
+      ]);
+    }
+    // A ring of flowers round the lawn's edge.
+    const petals = [0xff7fb8, 0xffd84a, 0xffffff, 0xb08aff, 0xff9a4a];
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const r = ARENA.radius - 0.3 + (i % 3) * 0.15;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      p.add(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4), 0x3f9a44, [
+        x,
+        0.15,
+        z,
+      ]);
+      p.add(new THREE.SphereGeometry(0.09, 8, 6), petals[i % petals.length], [
+        x,
+        0.32,
+        z,
+      ]);
+    }
+    const rng = mulberry(5);
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2 + rng() * 0.2;
+      const r = ARENA.radius + 3 + rng() * 8;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const k = 0.8 + rng() * 0.9;
+      if (rng() < 0.5) {
+        // A round, leafy tree.
+        p.add(
+          new THREE.CylinderGeometry(0.18 * k, 0.26 * k, 1.4 * k, 8),
+          0x8a5a3a,
+          [x, 0.4 * k, z],
+        );
+        p.add(new THREE.SphereGeometry(1.1 * k, 12, 10), 0x5cbf5a, [
+          x,
+          1.8 * k,
+          z,
+        ]);
+        p.add(new THREE.SphereGeometry(0.8 * k, 12, 10), 0x6fd06a, [
+          x + 0.5 * k,
+          2.3 * k,
+          z,
+        ]);
+      } else {
+        p.add(
+          new THREE.SphereGeometry(0.8 * k, 12, 8),
+          0x5cbf5a,
+          [x, 0.2, z],
+          [1, 0.7, 1],
+        );
+        p.add(new THREE.SphereGeometry(0.1, 8, 6), petals[i % petals.length], [
+          x + 0.4 * k,
+          0.65 * k,
+          z + 0.3 * k,
+        ]);
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.3;
+      p.add(
+        new THREE.SphereGeometry(1, 16, 10),
+        i % 2 ? 0x77bf68 : 0x6aad5f,
+        [Math.cos(a) * 45, -2, Math.sin(a) * 45],
+        [14, 8 + (i % 3) * 3, 14],
+      );
+    }
+    this.calm.add(outlined(p.build()));
+
+    const clouds = new Parts();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const cx = Math.cos(a) * 38;
+      const cz = Math.sin(a) * 38;
+      const cy = 14 + (i % 3) * 3;
+      for (let j = 0; j < 4; j++) {
+        clouds.add(
+          new THREE.SphereGeometry(1, 12, 8),
+          0xffffff,
+          [cx + (j - 1.5) * 2.2, cy + (j % 2) * 0.8, cz],
+          [2.4, 1.6, 2],
+        );
+      }
+    }
+    this.calm.add(
+      new THREE.Mesh(
+        clouds.build(),
+        new THREE.MeshBasicMaterial({vertexColors: true, fog: false}),
+      ),
+    );
   }
 
   /** The whole scene lights up for a moment, as if from a blinding flash. */

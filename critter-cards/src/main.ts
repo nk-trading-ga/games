@@ -99,6 +99,7 @@ class Game {
     }
     for (;;) {
       this.ui.hideAll();
+      this.stage.setMood("dark");
       const choice = await this.menu.home(this.data);
       if (choice === "boss") {
         const i = await this.menu.bosses(this.data);
@@ -225,6 +226,10 @@ class Game {
     versus = false,
   ): Battle {
     this.ui.showBattle(mine, foe, trainer.name, 0, 1);
+    // A cute first-form beast is met in a sunny meadow; anything fierce, and
+    // every boss, in the darkness city.
+    const cute = foe.form === 0 && !foe.future && !foe.promo && !boss;
+    this.stage.setMood(cute ? "calm" : "dark");
     if (versus) {
       this.ui.setOwner("player", "Player 1");
     }
@@ -332,13 +337,16 @@ class Game {
         if (round === rounds) {
           this.data.trophies++;
           this.data.packs += PACKS.forChampion;
+          // Beating all four trainers earns a booster box too.
+          this.data.boxes++;
           save(this.data);
           await this.ui.showResult(
             "🏆 Champion! 🏆",
             `${evolved}${mine().name} crushed every trainer! You win ${PACKS.forChampion + PACKS.perWin} booster packs!`,
             mine(),
-            [{id: "home", label: "Home", main: true}],
+            [{id: "next", label: "Yay!", main: true}],
           );
+          await this.boxWon(mine());
           battle.dispose();
           return;
         }
@@ -379,6 +387,17 @@ class Game {
     }
   }
 
+  /** The big moment a booster box is won, so nobody can miss it. */
+  private async boxWon(card: Critter): Promise<void> {
+    this.sounds.play("win");
+    await this.ui.showResult(
+      "📦 YOU WON A BOOSTER BOX! 📦",
+      `It has ${BOX.packs} booster packs, 5 bonus cards and a PROMO card you can't get anywhere else! Tap Open Packs on the home screen to open it.`,
+      card,
+      [{id: "home", label: "Home", main: true}],
+    );
+  }
+
   /** A boss: huge, angry, and its card is the prize. */
   private async bossFight(index: number): Promise<void> {
     for (;;) {
@@ -412,8 +431,7 @@ class Game {
         if (this.data.bossStreak >= BOX.streak) {
           this.data.bossStreak = 0;
           this.data.boxes++;
-          box = " 📦 And that's 3 boss wins in a row: you won a BOOSTER BOX!";
-          this.sounds.play("win");
+          box = " 📦 3 boss wins in a row!";
         } else {
           box = ` 🔥 Boss win streak: ${this.data.bossStreak} of ${BOX.streak} for a booster box!`;
         }
@@ -423,8 +441,17 @@ class Game {
           last ? "👑 YOU BEAT THE DARKNESS KING! 👑" : "BOSS DEFEATED! 👹",
           `${evolved}You won the ${foe.name} card${isNew ? " (NEW!)" : ""}, ${BOSS.packs} booster packs and ${BOSS.balls} Critter Balls!${first && !last ? ` Next boss: ${BOSSES[index + 1].title}.` : ""}${box}`,
           foe,
-          [{id: "home", label: "Home", main: true}],
+          [
+            {
+              id: "home",
+              label: box.includes("📦") ? "Yay!" : "Home",
+              main: true,
+            },
+          ],
         );
+        if (box.includes("📦")) {
+          await this.boxWon(foe);
+        }
         battle.dispose();
         return;
       }
