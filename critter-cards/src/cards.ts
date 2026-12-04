@@ -338,9 +338,10 @@ function drawFace(
       // The other beast, far off with its back to us, a little hazy.
       const far = wh * 0.52;
       const fx = pair?.first ? wx + ww - far * 0.95 : wx - far * 0.05;
+      // Faded a touch, the way things far off are.
+      g.globalAlpha = 0.85;
       g.drawImage(behind, fx, wy + wh * 0.12, far, far);
-      g.fillStyle = "rgba(255,255,255,0.12)";
-      g.fillRect(fx, wy, far, wh);
+      g.globalAlpha = 1;
     }
     g.restore();
   }
