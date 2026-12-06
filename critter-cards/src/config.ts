@@ -323,3 +323,19 @@ export const ALIVE = {
   actionTime: 0.9,
   gap: [1.6, 3.2] as const,
 };
+
+export const TRAINER = {
+  /** A trainer stands about 1.5 tall: a little taller than a first form. */
+  scale: 1.2,
+  /** How long a gesture — a point, a cheer — takes, in seconds. */
+  actionTime: 1.1,
+  /**
+   * Where each trainer stands: behind their beast, off the line the moves fly
+   * along, and on screen even on a phone held upright. Yours can't stand to
+   * your beast's left — there is no room left of it on screen — so stands
+   * back behind it, over its shoulder. Found by projecting spots through the
+   * camera at a laptop, a phone and an upright iPad.
+   */
+  playerSpot: {x: -1.6, z: -3.2},
+  foeSpot: {x: 4.6, z: -2.0},
+};

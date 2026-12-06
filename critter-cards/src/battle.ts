@@ -13,6 +13,7 @@ import {
   FORM_SCALE,
   MOTION,
   TIMING,
+  TRAINER,
 } from "./config";
 import {
   STRONG_AGAINST,
@@ -27,6 +28,7 @@ import {Effects} from "./effects";
 import {buildCritter, type CritterModel} from "./models";
 import type {Stage} from "./stage";
 import type {Side, UI} from "./ui";
+import {TrainerFigure, type TrainerAction} from "./trainers";
 
 // One battle: two cards on the grass, two critters out of them, turns back and
 // forth until one of them is out of puff and goes back into its card.
@@ -109,6 +111,8 @@ export class Battle {
   private readonly foe: Fighter;
   private readonly effects: Effects;
   private readonly fighters: Array<Fighter>;
+  /** The trainers at the edge of the fight; a wild beast or a boss has none. */
+  private readonly coaches = new Map<Side, TrainerFigure>();
   private alive = true;
 
   constructor(
@@ -134,6 +138,10 @@ export class Battle {
     );
     this.foe = this.makeFighter("foe", foeCritter, trainer.puff, art);
     this.fighters = [this.player, this.foe];
+    this.addCoach("player", "You");
+    if (!wild && !boss) {
+      this.addCoach("foe", versus ? "Player 2" : trainer.name);
+    }
     this.clock.every(dt => {
       if (!this.alive) {
         return true;
@@ -141,8 +149,36 @@ export class Battle {
       for (const f of this.fighters) {
         this.animate(f, dt);
       }
+      for (const c of this.coaches.values()) {
+        c.update(dt);
+      }
       return false;
     });
+  }
+
+  /** A trainer, standing behind their beast, turned to face the fight. */
+  private addCoach(side: Side, name: string): void {
+    const coach = new TrainerFigure(name);
+    const at = side === "player" ? TRAINER.playerSpot : TRAINER.foeSpot;
+    const other = side === "player" ? ARENA.foeSpot : ARENA.playerSpot;
+    coach.root.position.set(at.x, 0, at.z);
+    // Watching the other beast, but turned partway to the camera so you see
+    // their face; your own trainer more, or you would see only their back.
+    const cam = this.stage.camera.position;
+    const toOther = Math.atan2(other.x - at.x, other.z - at.z);
+    const toCamera = Math.atan2(cam.x - at.x, cam.z - at.z);
+    coach.root.rotation.y = lerpAngle(
+      toOther,
+      toCamera,
+      side === "player" ? 0.5 : 0.25,
+    );
+    this.stage.scene.add(coach.root);
+    this.coaches.set(side, coach);
+  }
+
+  /** Have a fighter's trainer, if it has one, do something. */
+  private coach(side: Side, action: TrainerAction, time?: number): void {
+    this.coaches.get(side)?.act(action, time);
   }
 
   private makeFighter(
@@ -578,6 +614,8 @@ export class Battle {
 
   /** The card floats up, glows, and the critter pops out of it. */
   private async summon(f: Fighter): Promise<void> {
+    // The trainer throws the card down: "I choose you!"
+    this.coach(f.side, "throw");
     const card = f.card.root;
     const start = card.position.clone();
     this.sounds.play("rise");
@@ -680,6 +718,9 @@ export class Battle {
     const big = move.power === "superMove";
     this.ui.say(`${this.name(attacker)} used ${move.name}!`);
     this.sounds.cry(attacker.critter);
+    // The trainer calls the move: a point at the other beast, or for a super
+    // move a fist pumped in the air.
+    this.coach(attacker.side, big ? "pump" : "point", big ? 1.8 : 1.1);
     await this.clock.wait(TIMING.announce * 0.6);
 
     if (big) {
@@ -706,6 +747,9 @@ export class Battle {
       if (!landed) {
         landed = true;
         this.land(attacker, target, move);
+        // A hit! One trainer cheers, the other grabs their head.
+        this.coach(attacker.side, "cheer", 1);
+        this.coach(target.side, "shock", 1);
         // Slow motion for the big hits, every super move, and a knockout.
         heavy = isHeavy(style) || big || target.puff <= 0;
       }
@@ -1118,6 +1162,8 @@ export class Battle {
   /** Out of puff: it spins down into its card, and the card turns over. */
   private async faint(f: Fighter): Promise<void> {
     this.sounds.play("faint");
+    this.coach(f.side, "sad", 3);
+    this.coach(f.side === "player" ? "foe" : "player", "cheer", 2);
     this.ui.say(
       f.side === "player"
         ? `${f.critter.name} is knocked out!`
@@ -1180,6 +1226,7 @@ export class Battle {
     const plain = atForm(before, form);
     const next = before.future ? futurize(plain) : plain;
     const mega = form === 2;
+    this.coach("player", "cheer", EVOLVE.glow + EVOLVE.burst);
     this.ui.say(
       mega
         ? `${before.name} is MEGA EVOLVING!`
@@ -1272,6 +1319,7 @@ export class Battle {
   /** Throws confetti over your critter and has it hop about. */
   async celebrate(side: Side = "player"): Promise<void> {
     const winner = side === "player" ? this.player : this.foe;
+    this.coach(side, "cheer", 2);
     // Over the middle of the field and well up: burst near the camera, every
     // scrap of paper is the size of a hand.
     const at = new THREE.Vector3(0, 3.5, -0.5);
@@ -1439,6 +1487,7 @@ export class Battle {
       return false;
     }
     this.wild.useBall();
+    this.coach("player", "throw");
     const f = this.foe;
     const name = f.critter.name;
     this.ui.say("You threw a Critter Ball!");
@@ -1555,6 +1604,10 @@ export class Battle {
   dispose(): void {
     this.alive = false;
     this.stage.setStorm(false);
+    for (const c of this.coaches.values()) {
+      this.stage.scene.remove(c.root);
+      c.dispose();
+    }
     for (const f of this.fighters) {
       this.stage.scene.remove(f.root, f.card.root);
       f.root.traverse(o => {

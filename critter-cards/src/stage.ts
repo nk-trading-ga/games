@@ -648,8 +648,17 @@ export class Stage {
     }
     // A ring of flowers round the lawn's edge.
     const petals = [0xff7fb8, 0xffd84a, 0xffffff, 0xb08aff, 0xff9a4a];
+    // None on the camera's side: the lawn's edge passes right under the
+    // camera there, and a flower that close fills a phone screen's corner.
+    const toCamera = Math.atan2(CAMERA.position.z, CAMERA.position.x);
     for (let i = 0; i < 60; i++) {
       const a = (i / 60) * Math.PI * 2;
+      const off = Math.abs(
+        Math.atan2(Math.sin(a - toCamera), Math.cos(a - toCamera)),
+      );
+      if (off < 0.8) {
+        continue;
+      }
       const r = ARENA.radius - 0.3 + (i % 3) * 0.15;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;

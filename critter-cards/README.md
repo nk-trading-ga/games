@@ -108,6 +108,16 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Trainers in the fight
+
+You and the trainer you're fighting stand behind your beasts (`trainers.ts`,
+`TRAINER` in `src/config.ts`): you in a red cap, Pip, Juno, Bo and Rex each
+their own way, and Player 2 in a two-player fight. A wild beast or a boss has
+no trainer. They act out the fight: throw the card down to send their beast
+out, point at the other beast when theirs attacks, pump a fist for a super
+move, cheer when it lands a hit, grab their head when theirs is hit, and slump
+when it is knocked out. Your trainer throws the Critter Balls too.
+
 ## Places, live cards, connecting and perspective cards
 
 - **Places.** Every kind has a home painted behind it (`places.ts`): a volcano
@@ -298,6 +308,7 @@ src/
   cards.ts     card art drawn on a canvas, with a portrait rendered from the model
   places.ts    the 24 scenes behind the beasts on cards: each kind's home, sunny or stormy
   alive.ts     LiveCard: a card with its beast moving on it in 3D
+  trainers.ts  the trainers who stand behind the beasts in a fight, and their gestures
   stage.ts     renderer, the darkness city and its storm, camera, particles
   battle.ts    one battle as a script: summon, turns, hits, faint
   moves.ts     what each move does, read from its name
