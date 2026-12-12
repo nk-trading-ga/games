@@ -1619,3 +1619,43 @@ body {
 .detail-set-card.missing {
   filter: grayscale(1) brightness(0.45);
 }
+
+/* A God pack: the pack itself shimmers through the rainbow, and when torn
+   open the rays behind the announcement are every colour, not just gold. */
+.tearable.god {
+  animation: god-shimmer 2.4s linear infinite;
+}
+
+@keyframes god-shimmer {
+  0% {
+    filter: drop-shadow(0 0 18px #ffe14a) hue-rotate(0deg) saturate(1.4);
+  }
+  100% {
+    filter: drop-shadow(0 0 18px #ffe14a) hue-rotate(360deg) saturate(1.4);
+  }
+}
+
+.god-reveal .promo-rays {
+  background: repeating-conic-gradient(
+    rgba(255, 94, 94, 0.22) 0deg 10deg,
+    rgba(255, 225, 74, 0.22) 10deg 20deg,
+    rgba(90, 216, 106, 0.22) 20deg 30deg,
+    rgba(90, 176, 255, 0.22) 30deg 40deg,
+    rgba(176, 107, 255, 0.22) 40deg 50deg,
+    transparent 50deg 60deg
+  );
+}
+
+.god-burst {
+  position: relative;
+  font-size: clamp(90px, 18vw, 150px);
+  animation:
+    promo-in 0.9s cubic-bezier(0.3, 1.5, 0.6, 1),
+    god-pulse 1.2s ease-in-out 0.9s infinite;
+}
+
+@keyframes god-pulse {
+  50% {
+    transform: scale(1.15);
+  }
+}

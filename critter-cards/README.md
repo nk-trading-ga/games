@@ -108,6 +108,16 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## God packs ✨
+
+A God pack is a pack where every card is a Legendary Mega, the strongest
+there is short of the one Mythic, so any of them wins fights; the last is
+futuristic too, or now and then the Darkness King himself. About one pack in
+twenty is a God pack by luck, every booster box has one among its packs, and
+every player is given one as a present (`GOD` in `src/config.ts`). One that is
+owed (`godPacks` in the save) shimmers through the rainbow on the packs
+screen, and tearing it open brings up a big GOD PACK! before its cards.
+
 ## Trainers in the fight
 
 You and the trainer you're fighting stand behind your beasts (`trainers.ts`,

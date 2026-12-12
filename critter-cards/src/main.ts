@@ -3,7 +3,7 @@ import {Clock} from "./anim";
 import {Sounds} from "./audio";
 import {Battle, type BossFight, type Trainer} from "./battle";
 import {CardArt} from "./cards";
-import {BATTLE, BOSS, BOX, EVOLVE, FUTURE, HUNT, PACKS} from "./config";
+import {BATTLE, BOSS, BOX, EVOLVE, FUTURE, GOD, HUNT, PACKS} from "./config";
 import {
   CRITTERS,
   SPECIES,
@@ -14,6 +14,7 @@ import {
 } from "./critters";
 import {
   BOSSES,
+  CARD_COUNT,
   cardByNumber,
   cardId,
   futurize,
@@ -143,8 +144,22 @@ class Game {
     save(this.data);
   }
 
-  private openPack(set: number): Array<{n: number; isNew: boolean}> {
+  private openPack(set: number): {
+    cards: Array<{n: number; isNew: boolean}>;
+    god: boolean;
+  } {
     this.data.packs--;
+    // A God pack: one owed (a present, or from a box), or by sheer luck.
+    let god = Math.random() < GOD.chance;
+    if (this.data.godPacks > 0) {
+      this.data.godPacks--;
+      god = true;
+    }
+    if (god) {
+      const cards = this.godPack(set).map(n => ({n, isNew: this.own(n)}));
+      save(this.data);
+      return {cards, god};
+    }
     const cards = [];
     for (let i = 0; i < PACKS.cards; i++) {
       const lucky = i === PACKS.cards - 1;
@@ -160,6 +175,28 @@ class Game {
       cards.push({n, isNew: this.own(n)});
     }
     save(this.data);
+    return {cards, god};
+  }
+
+  /**
+   * What is in a God pack: nothing but Legendary Megas, the strongest a card
+   * can be short of the one Mythic, so whichever you pick wins fights. The
+   * last is futuristic as well — or, now and then, the Mythic itself.
+   */
+  private godPack(set: number): Array<number> {
+    const cards: Array<number> = [];
+    for (let i = 0; i < PACKS.cards; i++) {
+      const last = i === PACKS.cards - 1;
+      if (last && Math.random() < GOD.mythicChance) {
+        cards.push(CARD_COUNT);
+        continue;
+      }
+      // Any Legendary, grown to its Mega form, which is Legendary too.
+      const mega = cardNumber(
+        atForm(cardByNumber(randomCard([0, 0, 0, 1, 0], set)), 2),
+      );
+      cards.push(last ? mega + FUTURE.offset : mega);
+    }
     return cards;
   }
 
@@ -173,6 +210,8 @@ class Game {
   } {
     this.data.boxes--;
     this.data.packs += BOX.packs;
+    // One of the box's packs is a God pack.
+    this.data.godPacks += GOD.perBox;
     const robot = Math.floor(Math.random() * BOX.bonus.length);
     const cards = BOX.bonus.map((rarity, i) => {
       const odds = [0, 0, 0, 0, 0];

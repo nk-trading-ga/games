@@ -2,6 +2,8 @@
 // Critter Balls, which beast you fight with, how many fights each species has
 // won (which is what makes it evolve), trophies, and whether the sound is off.
 
+import {GOD} from "./config";
+
 const KEY = "critter-cards";
 
 export interface SaveData {
@@ -20,6 +22,8 @@ export interface SaveData {
   bossStreak: number;
   /** Booster boxes waiting to be opened. */
   boxes: number;
+  /** God packs owed: the next packs opened are God packs. */
+  godPacks: number;
   muted: boolean;
   /** The starter picked, from before there was a card book. */
   picked?: string;
@@ -36,6 +40,7 @@ function blank(): SaveData {
     bosses: 0,
     bossStreak: 0,
     boxes: 0,
+    godPacks: GOD.gift,
     muted: false,
   };
 }
@@ -61,6 +66,8 @@ export function load(): SaveData {
         bosses: num(d.bosses),
         bossStreak: num(d.bossStreak),
         boxes: num(d.boxes),
+        // A save from before God packs gets the gift too.
+        godPacks: num(d.godPacks, GOD.gift),
         muted: d.muted === true,
         picked: typeof d.picked === "string" ? d.picked : undefined,
       };

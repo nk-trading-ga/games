@@ -339,3 +339,17 @@ export const TRAINER = {
   playerSpot: {x: -1.6, z: -3.2},
   foeSpot: {x: 4.6, z: -2.0},
 };
+
+export const GOD = {
+  /**
+   * The chance any pack turns out to be a God pack: every card in it a
+   * Legendary Mega, the last one futuristic too. About one pack in twenty.
+   */
+  chance: 0.05,
+  /** And the chance its last card is the one Mythic instead. */
+  mythicChance: 0.1,
+  /** God packs every player is given once, as a present. */
+  gift: 1,
+  /** And every booster box has this many in it, among its packs. */
+  perBox: 1,
+};

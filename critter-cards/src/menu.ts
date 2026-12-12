@@ -41,6 +41,8 @@ export interface Collection {
   bossStreak: number;
   /** Booster boxes waiting to be opened. */
   boxes: number;
+  /** God packs owed: the next packs opened are God packs. */
+  godPacks: number;
 }
 
 const PER_PAGE = 20;
@@ -161,9 +163,11 @@ export class Menu {
         "Open Packs",
         c.boxes > 0
           ? `📦 ${c.boxes} booster box${c.boxes === 1 ? "" : "es"} + ${c.packs} packs!`
-          : c.packs > 0
-            ? `You have ${c.packs}!`
-            : "Win fights to get more",
+          : c.godPacks > 0 && c.packs > 0
+            ? `✨ ${c.packs} packs, and a GOD PACK! ✨`
+            : c.packs > 0
+              ? `You have ${c.packs}!`
+              : "Win fights to get more",
       );
       if (c.packs + c.boxes > 0) {
         el("span", "badge", packs, c.boxes > 0 ? "📦" : String(c.packs));
@@ -181,7 +185,7 @@ export class Menu {
    */
   packs(
     c: Collection,
-    open: (set: number) => Array<Pulled>,
+    open: (set: number) => {cards: Array<Pulled>; god: boolean},
     openBox: (set: number) => {promo: number; cards: Array<Pulled>},
   ): Promise<void> {
     return new Promise(resolve => {
@@ -252,9 +256,17 @@ export class Menu {
         );
         const art = boxes ? boxArt(cardSet) : packArt(cardSet);
         const url = art.toDataURL();
+        // A God pack that is owed shows as one: gold and shimmering.
+        const godNext = !boxes && c.godPacks > 0;
+        if (godNext) {
+          s.querySelector(".screen-note")!.textContent =
+            "✨ This one is a GOD PACK! Slide your finger across the top! ✨";
+        }
         const wrap = el(
           "div",
-          boxes ? "tearable box-art" : "tearable pack-art",
+          boxes
+            ? "tearable box-art"
+            : `tearable pack-art${godNext ? " god" : ""}`,
           s,
         );
         const body = el("img", "tear-body", wrap);
@@ -273,11 +285,22 @@ export class Menu {
               reveal(
                 s,
                 cards,
-                `+${BOX.packs} booster packs! Tap each bonus card to flip it!`,
+                `+${BOX.packs} booster packs, and one is a ✨ GOD PACK ✨! Tap each bonus card to flip it!`,
               ),
             );
           } else {
-            reveal(s, open(set));
+            const {cards, god} = open(set);
+            if (god) {
+              void this.godReveal(s).then(() =>
+                reveal(
+                  s,
+                  cards,
+                  "✨ All Legendary Megas! Tap each to flip! ✨",
+                ),
+              );
+            } else {
+              reveal(s, cards);
+            }
           }
         });
       };
@@ -411,6 +434,27 @@ export class Menu {
   }
 
   /** A promo card arrives on its own: a spotlight, rays, and just it. */
+  /** A God pack! Before its cards are turned over, everyone should know. */
+  private godReveal(s: HTMLDivElement): Promise<void> {
+    return new Promise(resolve => {
+      this.sounds.play("win");
+      const layer = el("div", "promo-reveal god-reveal", s);
+      el("div", "promo-rays", layer);
+      el("h2", "promo-title", layer, "✨ GOD PACK! ✨");
+      el("div", "god-burst", layer, "🌟");
+      el(
+        "p",
+        "promo-name",
+        layer,
+        "Every card in it is a Legendary Mega! Super strong in battle!",
+      );
+      this.button(layer, "big-button", "Show me!", () => {
+        layer.remove();
+        resolve();
+      });
+    });
+  }
+
   private promoReveal(s: HTMLDivElement, n: number): Promise<void> {
     const critter = cardByNumber(n);
     return new Promise(resolve => {
