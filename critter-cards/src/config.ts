@@ -361,5 +361,5 @@ export const TEAM = {
    * the whole team is. Trainers and bosses still bring one beast, so a full
    * team makes fights a good deal easier, which is the point.
    */
-  size: 3,
+  size: 6,
 };

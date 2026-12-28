@@ -616,7 +616,8 @@ export class Battle {
     if (total > 1) {
       this.ui.setOwner(
         "player",
-        `You ${"🟢".repeat(this.bench.length + 1)}${"⚫".repeat(this.out)}`,
+        // Small dots, so six of them fit beside the name.
+        `You ${"●".repeat(this.bench.length + 1)}${"○".repeat(this.out)}`,
       );
     }
   }

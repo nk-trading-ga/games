@@ -1662,13 +1662,14 @@ body {
 
 /* The rest of your team, small under your leader on the home screen. */
 .home-team {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  width: clamp(180px, 26vw, 280px);
 }
 
 .home-team-card {
-  width: clamp(64px, 9vw, 96px);
+  width: 100%;
   aspect-ratio: 320 / 448;
   border-radius: 9%/6.5%;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
@@ -1677,7 +1678,7 @@ body {
 .home-team-empty {
   display: grid;
   place-items: center;
-  font-size: 32px;
+  font-size: 22px;
   color: rgba(255, 255, 255, 0.7);
   background: rgba(255, 255, 255, 0.08);
   border: 2px dashed rgba(255, 255, 255, 0.5);
