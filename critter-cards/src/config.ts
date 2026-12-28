@@ -353,3 +353,13 @@ export const GOD = {
   /** And every booster box has this many in it, among its packs. */
   perBox: 1,
 };
+
+export const TEAM = {
+  /**
+   * How many beasts fight on your team. The first is the leader and goes out
+   * first; when one is knocked out the next comes out, and you lose only when
+   * the whole team is. Trainers and bosses still bring one beast, so a full
+   * team makes fights a good deal easier, which is the point.
+   */
+  size: 3,
+};

@@ -107,7 +107,8 @@ const roll = ([lo, hi]: readonly [number, number]) =>
   lo + Math.random() * (hi - lo);
 
 export class Battle {
-  private readonly player: Fighter;
+  /** Your beast out now: it changes when one is knocked out and the next comes. */
+  private player: Fighter;
   private readonly foe: Fighter;
   private readonly effects: Effects;
   private readonly fighters: Array<Fighter>;
@@ -128,6 +129,8 @@ export class Battle {
     private readonly boss?: BossFight,
     /** Two players on one iPad: both sides are tapped, neither is the game. */
     private readonly versus = false,
+    /** The rest of your team, waiting their turn, in the order they come. */
+    private readonly bench: Array<Critter> = [],
   ) {
     this.effects = new Effects(stage, clock, sounds);
     this.player = this.makeFighter(
@@ -542,6 +545,7 @@ export class Battle {
       await this.summon(this.foe);
     }
     this.ui.showPanel("foe");
+    this.teamLabel();
     this.ui.say(`Go, ${this.player.critter.name}!`);
     await this.summon(this.player);
     this.ui.showPanel("player");
@@ -591,10 +595,61 @@ export class Battle {
       }
       if (this.player.puff <= 0) {
         await this.faint(this.player);
-        return "lost";
+        // Not over while the team has someone left: the next one comes out.
+        if (!(await this.nextUp())) {
+          return "lost";
+        }
+        continue;
       }
       await this.clock.wait(TIMING.betweenTurns * 0.5);
     }
+  }
+
+  /** Your beast standing at the end: the one that won, if you won. */
+  get mine(): Critter {
+    return this.player.critter;
+  }
+
+  /** The panel's label: "You", and a dot for each of your team. */
+  private teamLabel(): void {
+    const total = this.bench.length + 1 + this.out;
+    if (total > 1) {
+      this.ui.setOwner(
+        "player",
+        `You ${"🟢".repeat(this.bench.length + 1)}${"⚫".repeat(this.out)}`,
+      );
+    }
+  }
+
+  /** How many of your team have been knocked out so far. */
+  private out = 0;
+
+  /**
+   * One of your team is knocked out: the next comes out of its card in its
+   * place. False when there is nobody left.
+   */
+  private async nextUp(): Promise<boolean> {
+    const next = this.bench.shift();
+    if (!next) {
+      return false;
+    }
+    this.out++;
+    const gone = this.player;
+    this.removeFighter(gone);
+    this.player = this.makeFighter(
+      "player",
+      next,
+      statsOf(next).puff,
+      this.art,
+    );
+    this.fighters[this.fighters.indexOf(gone)] = this.player;
+    this.ui.renamePanel("player", next);
+    this.ui.setPuff("player", this.player.puff, this.player.maxPuff);
+    this.teamLabel();
+    await this.clock.wait(TIMING.betweenTurns);
+    this.ui.say(`Your team isn't beaten yet! Go, ${next.name}!`);
+    await this.summon(this.player);
+    return true;
   }
 
   /**
@@ -1601,6 +1656,29 @@ export class Battle {
   }
 
   /** Takes everything this battle put in the scene back out. */
+  /** Takes a beast and its card out of the scene, and frees them. */
+  private removeFighter(f: Fighter): void {
+    this.stage.scene.remove(f.root, f.card.root);
+    f.root.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+      }
+    });
+    f.model.material.dispose();
+    // The card's own faces go; the glow's texture is shared by every card
+    // and stays.
+    f.card.root.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        const mats = o.material as Array<THREE.MeshBasicMaterial>;
+        for (const m of mats) {
+          m.map?.dispose();
+          m.dispose();
+        }
+        o.geometry.dispose();
+      }
+    });
+  }
+
   dispose(): void {
     this.alive = false;
     this.stage.setStorm(false);
@@ -1609,25 +1687,7 @@ export class Battle {
       c.dispose();
     }
     for (const f of this.fighters) {
-      this.stage.scene.remove(f.root, f.card.root);
-      f.root.traverse(o => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-        }
-      });
-      f.model.material.dispose();
-      // The card's own faces go; the glow's texture is shared by every card
-      // and stays.
-      f.card.root.traverse(o => {
-        if (o instanceof THREE.Mesh) {
-          const mats = o.material as Array<THREE.MeshBasicMaterial>;
-          for (const m of mats) {
-            m.map?.dispose();
-            m.dispose();
-          }
-          o.geometry.dispose();
-        }
-      });
+      this.removeFighter(f);
     }
   }
 }

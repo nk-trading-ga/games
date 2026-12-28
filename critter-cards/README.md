@@ -108,6 +108,24 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Your team 👥
+
+You fight with a team of up to three (`TEAM` in `src/config.ts`, `team.ts`).
+The leader goes out first; when a beast is knocked out the next comes out of
+its card in its place, and you lose only when all of them are. Trainers and
+bosses still bring one beast each, so a full team makes fights much easier —
+which is what it was asked for. Empty places are filled with your strongest
+cards whenever you come back to the home screen, so a team is never short;
+open a card in My Cards to put it on the team (swapping out the last one) or
+make it leader. Two-player fights are one beast each. The panel shows a dot
+per team member, black once knocked out.
+
+## Opening a pack
+
+The cards come out in a pile, the first on top. Each turns over as it comes to
+the top; swipe it off to either side to see the next. After the last, all of
+them are laid out small, to tap and look at again.
+
 ## God packs ✨
 
 A God pack is a pack where every card is a Legendary Mega, the strongest
@@ -318,6 +336,7 @@ src/
   cards.ts     card art drawn on a canvas, with a portrait rendered from the model
   places.ts    the 24 scenes behind the beasts on cards: each kind's home, sunny or stormy
   alive.ts     LiveCard: a card with its beast moving on it in 3D
+  team.ts      your team of up to three: who is on it, the leader, filling empty places
   trainers.ts  the trainers who stand behind the beasts in a fight, and their gestures
   stage.ts     renderer, the darkness city and its storm, camera, particles
   battle.ts    one battle as a script: summon, turns, hits, faint

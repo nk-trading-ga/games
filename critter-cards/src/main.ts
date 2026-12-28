@@ -25,6 +25,7 @@ import {
 } from "./dex";
 import {Menu} from "./menu";
 import {load, save, type SaveData} from "./save";
+import {evolved as evolvedInTeam, tidyTeam} from "./team";
 import {Stage} from "./stage";
 import {UI} from "./ui";
 
@@ -100,6 +101,9 @@ class Game {
       save(this.data);
     }
     for (;;) {
+      // A save from before teams gets one; new cards fill empty places.
+      tidyTeam(this.data);
+      save(this.data);
       this.ui.hideAll();
       this.stage.setMood("dark");
       const choice = await this.menu.home(this.data);
@@ -254,7 +258,8 @@ class Game {
     const evolved = mine.future ? futurize(plain) : plain;
     const n = cardId(evolved);
     this.own(n);
-    this.data.active = n;
+    // Its new card takes its old one's place on the team.
+    evolvedInTeam(this.data, cardId(mine), n);
     save(this.data);
     return form === 2
       ? `${before} Mega Evolved into ${evolved.name}! `
@@ -269,6 +274,12 @@ class Game {
     mine = cardByNumber(this.data.active),
     versus = false,
   ): Battle {
+    // The rest of your team waits its turn; two players bring one each.
+    const bench = versus
+      ? []
+      : this.data.team
+          .filter(n => n !== this.data.active)
+          .map(n => cardByNumber(n));
     this.ui.showBattle(mine, foe, trainer.name, 0, 1);
     // A cute first-form beast is met in a sunny meadow; anything fierce, and
     // every boss, in the darkness city.
@@ -299,6 +310,7 @@ class Game {
         : undefined,
       boss,
       versus,
+      bench,
     );
   }
 
@@ -369,7 +381,7 @@ class Game {
       this.ui.setRound(`Fight ${round + 1} of ${rounds}`);
       this.battle = battle;
       const outcome = await battle.run();
-      const me = mine();
+      const me = battle.mine;
       if (outcome === "won") {
         this.sounds.play("win");
         await battle.celebrate();
@@ -386,23 +398,23 @@ class Game {
           save(this.data);
           await this.ui.showResult(
             "🏆 Champion! 🏆",
-            `${evolved}${mine().name} crushed every trainer! You win ${PACKS.forChampion + PACKS.perWin} booster packs!`,
-            mine(),
+            `${evolved}${battle.mine.name} crushed every trainer! You win ${PACKS.forChampion + PACKS.perWin} booster packs!`,
+            battle.mine,
             [{id: "next", label: "Yay!", main: true}],
           );
-          await this.boxWon(mine());
+          await this.boxWon(battle.mine);
           battle.dispose();
           return;
         }
         save(this.data);
         const choice = await this.ui.showResult(
           evolved
-            ? mine().form === 2
+            ? battle.mine.form === 2
               ? "MEGA EVOLVED! ⭐"
               : "Evolved! ✨"
             : "You won! 💥",
           `${evolved}${prize} Next up: ${BATTLE.trainers[round].name}.`,
-          mine(),
+          battle.mine,
           [
             {id: "next", label: "Next fight!", main: true},
             {id: "home", label: "Home"},
@@ -416,7 +428,7 @@ class Game {
         this.sounds.play("lose");
         const choice = await this.ui.showResult(
           "Knocked out!",
-          `${me.name} got knocked out! Shake it off and fight again!`,
+          `${this.data.team.length > 1 ? "Your whole team" : me.name} got knocked out! Shake it off and fight again!`,
           me,
           [
             {id: "retry", label: "Fight again!", main: true},
@@ -457,7 +469,7 @@ class Game {
       this.ui.setRound(`👹 Boss ${index + 1} of ${BOSSES.length}`);
       this.battle = battle;
       const outcome = await battle.run();
-      const me = cardByNumber(this.data.active);
+      const me = battle.mine;
       if (outcome === "won") {
         this.sounds.play("win");
         await battle.celebrate();
@@ -550,13 +562,13 @@ class Game {
         line = `${wild.name} ran off into the dark. Win fights to get more Critter Balls.`;
       } else {
         title = "Knocked out!";
-        const me = cardByNumber(this.data.active);
+        const me = battle.mine;
         card = me;
-        line = `${me.name} got knocked out, and ${wild.name} got away.`;
+        line = `${this.data.team.length > 1 ? "Your whole team" : me.name} got knocked out, and ${wild.name} got away.`;
       }
       if (outcome === "caught") {
         // A catch counts as a win, for evolving.
-        const me = cardByNumber(this.data.active);
+        const me = battle.mine;
         const evolved = await this.afterWin(battle, me);
         line = `${evolved}${line}`;
       } else if (outcome === "lost") {

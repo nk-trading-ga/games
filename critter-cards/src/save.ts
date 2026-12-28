@@ -13,6 +13,11 @@ export interface SaveData {
   balls: number;
   /** The card number of the beast you fight with; 0 before you have one. */
   active: number;
+  /**
+   * Your team, by card number, the leader first and always the same as
+   * `active`. Empty in a save from before teams, which the game fills in.
+   */
+  team: Array<number>;
   /** Fights each species has won, by id. */
   wins: Record<string, number>;
   trophies: number;
@@ -35,6 +40,7 @@ function blank(): SaveData {
     packs: 0,
     balls: 0,
     active: 0,
+    team: [],
     wins: {},
     trophies: 0,
     bosses: 0,
@@ -61,6 +67,9 @@ export function load(): SaveData {
         packs: num(d.packs),
         balls: num(d.balls),
         active: num(d.active),
+        team: Array.isArray(d.team)
+          ? d.team.filter((n): n is number => typeof n === "number")
+          : [],
         wins: record<number>(d.wins),
         trophies: num(d.trophies),
         bosses: num(d.bosses),

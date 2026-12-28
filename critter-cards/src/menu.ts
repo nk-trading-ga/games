@@ -20,7 +20,8 @@ import {
   pairOf,
   statsOf,
 } from "./dex";
-import {BOX, FUTURE, PROMO} from "./config";
+import {BOX, FUTURE, PROMO, TEAM} from "./config";
+import {join, lead} from "./team";
 import {LiveCard} from "./alive";
 
 // The screens between fights: home, booster packs, the card book, and a
@@ -35,6 +36,8 @@ export interface Collection {
   packs: number;
   balls: number;
   active: number;
+  /** Your team, by card number, the leader first. */
+  team: Array<number>;
   /** How many of the bosses, in order, have been beaten. */
   bosses: number;
   /** Boss fights won in a row, toward a booster box. */
@@ -46,6 +49,9 @@ export interface Collection {
 }
 
 const PER_PAGE = 20;
+
+/** How far, in pixels, a card must be dragged to swipe it off the pile. */
+const SWIPE = 70;
 
 /** A card out of a pack: its number, and whether it's the first of it. */
 export interface Pulled {
@@ -112,7 +118,20 @@ export class Menu {
     const side = el("div", "home-active", row);
     // Your beast, alive on its card.
     new LiveCard(side, mine, this.art, "home-card");
-    el("div", "home-caption", side, `Your beast: ${mine.name}`);
+    el("div", "home-caption", side, `Leader: ${mine.name}`);
+    // The rest of the team, small, beside one another; an empty place
+    // says to go and pick one.
+    const team = el("div", "home-team", side);
+    for (let i = 1; i < TEAM.size; i++) {
+      const n = c.team[i];
+      if (n) {
+        const im = el("img", "home-team-card", team);
+        im.src = this.art.url(cardByNumber(n));
+        im.alt = cardByNumber(n).name;
+      } else {
+        el("div", "home-team-card home-team-empty", team, "+");
+      }
+    }
     const owned = Object.keys(c.owned).filter(n => +n <= CARD_COUNT).length;
     return new Promise(resolve => {
       const buttons = el("div", "home-buttons", row);
@@ -173,7 +192,7 @@ export class Menu {
         el("span", "badge", packs, c.boxes > 0 ? "📦" : String(c.packs));
       }
       big("cards", "📖", "My Cards", `${owned} of ${CARD_COUNT} found`);
-      this.button(side, "small-button", "Change beast", go("cards"));
+      this.button(side, "small-button", "👥 Change team", go("cards"));
     });
   }
 
@@ -285,18 +304,14 @@ export class Menu {
               reveal(
                 s,
                 cards,
-                `+${BOX.packs} booster packs, and one is a ✨ GOD PACK ✨! Tap each bonus card to flip it!`,
+                `+${BOX.packs} booster packs, and one is a ✨ GOD PACK ✨!`,
               ),
             );
           } else {
             const {cards, god} = open(set);
             if (god) {
               void this.godReveal(s).then(() =>
-                reveal(
-                  s,
-                  cards,
-                  "✨ All Legendary Megas! Tap each to flip! ✨",
-                ),
+                reveal(s, cards, "✨ All Legendary Megas! ✨"),
               );
             } else {
               reveal(s, cards);
@@ -307,24 +322,29 @@ export class Menu {
       const reveal = (
         s: HTMLDivElement,
         cards: Array<Pulled>,
-        note = "Tap each card to flip it!",
+        /** Said above the pile, before how to swipe it. */
+        intro = "",
       ) => {
         s.querySelector(".tearable")?.remove();
         s.querySelector(".set-row")?.remove();
         s.querySelector(".pack-tabs")?.remove();
-        s.querySelector(".screen-note")!.textContent = note;
-        const row = el("div", "pack-cards", s);
-        let flipped = 0;
+        // The cards in a pile, the first on top. Each is turned over as it
+        // comes to the top; swipe it off to the side to see the next one.
+        const note = s.querySelector(".screen-note")!;
+        const stack = el("div", "pack-stack", s);
         const done = el("div", "pack-done hidden", s);
-        cards.forEach(({n, isNew}, i) => {
+        const pile = cards.map(({n, isNew}, i) => {
           const critter = cardByNumber(n);
           const rarity = rarityOf(critter);
           const card = el(
             "button",
-            `flip rarity-${critter.future ? "future" : rarity}`,
-            row,
+            `flip stack-card rarity-${critter.future ? "future" : rarity}`,
+            stack,
           );
-          card.style.animationDelay = `${i * 90}ms`;
+          // Lower in the pile: nudged down and right, under the ones above.
+          card.style.zIndex = String(cards.length - i);
+          card.style.setProperty("--depth", String(i));
+          card.style.animationDelay = `${i * 70}ms`;
           const inner = el("div", "flip-inner", card);
           const back = el("img", "flip-back", inner);
           back.src = this.art.back.toDataURL();
@@ -333,20 +353,102 @@ export class Menu {
           if (isNew) {
             el("span", "new-badge", card, "NEW!");
           }
-          card.addEventListener("click", () => {
-            if (card.classList.contains("flipped")) {
-              void this.details(critter, c);
-              return;
-            }
-            card.classList.add("flipped");
-            this.sounds.unlock();
-            this.sounds.play(rarity >= 2 ? "win" : "pick");
-            flipped++;
-            if (flipped === cards.length) {
-              done.classList.remove("hidden");
-            }
-          });
+          return {card, critter, rarity};
         });
+        let top = 0;
+        const turnOver = () => {
+          const t = pile[top];
+          if (!t) {
+            return;
+          }
+          note.textContent = `${intro ? `${intro} ` : ""}Swipe it to the side to see the next one! 👉 (${top + 1} of ${pile.length})`;
+          window.setTimeout(() => {
+            t.card.classList.add("flipped");
+            this.sounds.unlock();
+            this.sounds.play(t.rarity >= 2 ? "win" : "pick");
+          }, 250);
+        };
+        // All swiped through: every card laid out small, to look at again.
+        const finish = () => {
+          stack.remove();
+          note.textContent = "Tap a card to look at it!";
+          const row = el("div", "pack-cards", s);
+          s.insertBefore(row, done);
+          for (const {critter, rarity} of pile) {
+            const small = el(
+              "button",
+              `flip flipped rarity-${critter.future ? "future" : rarity}`,
+              row,
+            );
+            const inner = el("div", "flip-inner", small);
+            const front = el("img", "flip-front", inner);
+            front.src = this.art.url(critter);
+            small.addEventListener("click", () => {
+              void this.details(critter, c);
+            });
+          }
+          done.classList.remove("hidden");
+        };
+        // Dragging the top card: it follows the finger, tipping as it goes;
+        // let go far enough out and it flies off, otherwise it springs back.
+        let startX = 0;
+        let dx = 0;
+        let dragging = false;
+        stack.addEventListener("pointerdown", e => {
+          const t = pile[top];
+          if (!t || !t.card.contains(e.target as Node)) {
+            return;
+          }
+          // Not the browser's own drag of the picture, which would cancel ours.
+          e.preventDefault();
+          dragging = true;
+          startX = e.clientX;
+          dx = 0;
+          t.card.classList.add("dragging");
+          stack.setPointerCapture(e.pointerId);
+        });
+        stack.addEventListener("pointermove", e => {
+          const t = pile[top];
+          if (!dragging || !t) {
+            return;
+          }
+          dx = e.clientX - startX;
+          t.card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+        });
+        const release = () => {
+          const t = pile[top];
+          if (!dragging || !t) {
+            return;
+          }
+          dragging = false;
+          t.card.classList.remove("dragging");
+          if (Math.abs(dx) < 8) {
+            // A tap, not a swipe: a closer look.
+            t.card.style.transform = "";
+            if (t.card.classList.contains("flipped")) {
+              void this.details(t.critter, c);
+            }
+            return;
+          }
+          if (Math.abs(dx) < SWIPE) {
+            t.card.style.transform = "";
+            return;
+          }
+          const way = Math.sign(dx);
+          t.card.style.transform = `translateX(${way * 120}vw) rotate(${way * 40}deg)`;
+          t.card.style.opacity = "0";
+          this.sounds.play("whoosh");
+          top++;
+          window.setTimeout(() => t.card.remove(), 400);
+          if (top < pile.length) {
+            turnOver();
+          } else {
+            window.setTimeout(finish, 350);
+          }
+        };
+        stack.addEventListener("pointerup", release);
+        stack.addEventListener("pointercancel", release);
+        turnOver();
         if (c.packs > 0 || c.boxes > 0) {
           this.button(
             done,
@@ -665,7 +767,9 @@ export class Menu {
           const img = el("img", "slot-card", slot);
           img.alt = "";
           if (n === c.active) {
-            el("span", "slot-active", slot, "⚔️");
+            el("span", "slot-active", slot, "⭐");
+          } else if (c.team.includes(n)) {
+            el("span", "slot-active", slot, "👥");
           }
           if (count > 1) {
             el("span", "slot-count", slot, `×${count}`);
@@ -774,14 +878,36 @@ export class Menu {
       for (const m of critter.moves) {
         el("div", "detail-move", moves, `${m.icon} ${m.name}`);
       }
-      if ((c.owned[n] ?? 0) > 0 && c.active !== n) {
-        this.button(info, "big-button", "⚔️ Fight with this one", () => {
-          c.active = n;
+      // Your team: put this one on it, or make it the leader.
+      const owned = (c.owned[n] ?? 0) > 0;
+      const onTeam = c.team.includes(n);
+      if (owned && !onTeam) {
+        const full = c.team.length >= TEAM.size;
+        const last = full ? cardByNumber(c.team[c.team.length - 1]) : null;
+        this.button(
+          info,
+          "big-button",
+          last
+            ? `👥 Put on my team (swap for ${last.name})`
+            : "👥 Put on my team",
+          () => {
+            join(c, n);
+            this.sounds.cry(critter);
+            close();
+          },
+        );
+      }
+      if (owned && c.active !== n) {
+        this.button(info, "small-button", "⭐ Make team leader", () => {
+          lead(c, n);
           this.sounds.cry(critter);
           close();
         });
-      } else if (c.active === n) {
-        el("div", "detail-active", info, "⚔️ This is your fighter");
+      }
+      if (c.active === n) {
+        el("div", "detail-active", info, "⭐ Your team leader: goes out first");
+      } else if (onTeam) {
+        el("div", "detail-active", info, "👥 On your team");
       }
     });
   }

@@ -1659,3 +1659,57 @@ body {
     transform: scale(1.15);
   }
 }
+
+/* The rest of your team, small under your leader on the home screen. */
+.home-team {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.home-team-card {
+  width: clamp(64px, 9vw, 96px);
+  aspect-ratio: 320 / 448;
+  border-radius: 9%/6.5%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.home-team-empty {
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px dashed rgba(255, 255, 255, 0.5);
+}
+
+/* A pack's cards in a pile, the first on top, each a little lower and to the
+   right of the one above it. The top one is swiped off to the side. */
+.pack-stack {
+  position: relative;
+  width: clamp(200px, 28vw, 300px);
+  aspect-ratio: 320 / 448;
+  margin-bottom: 24px;
+  touch-action: none;
+}
+
+.stack-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  translate: calc(var(--depth) * 5px) calc(var(--depth) * 5px);
+  transition:
+    transform 350ms ease-out,
+    opacity 350ms ease-out,
+    box-shadow 300ms 300ms;
+}
+
+.stack-card img {
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.stack-card.dragging {
+  transition: none;
+}
