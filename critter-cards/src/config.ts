@@ -489,3 +489,9 @@ export const EXPLORE = {
   villageSize: 5,
   enter: 3.2,
 };
+
+export const PET = {
+  /** How far behind you your pet walks, and how far before it pops back. */
+  gap: 1.8,
+  lost: 12,
+};

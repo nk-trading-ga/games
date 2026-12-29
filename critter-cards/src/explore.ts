@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {Joystick} from "../../shared/touchControls";
-import {EXPLORE} from "./config";
+import {EXPLORE, PET} from "./config";
 import {cardByNumber} from "./dex";
 import {buildCritter} from "./models";
 import {outlined} from "./models";
@@ -54,6 +54,13 @@ export class Explore {
   private readonly status: HTMLDivElement;
   private scene = new THREE.Scene();
   private me = new TrainerFigure("You");
+  /** Your team leader, out of its card, trotting along behind you. */
+  private pet: {
+    n: number;
+    root: THREE.Group;
+    model: ReturnType<typeof buildCritter>;
+    hop: number;
+  } | null = null;
   private wilds: Array<Wild> = [];
   private villages: Array<Village> = [];
   /** A village you are standing in doesn't ask again until you've left it. */
@@ -135,7 +142,8 @@ export class Explore {
    * Walk until something happens: a wild beast met, a village walked into,
    * or the Home button. Draws only while walking.
    */
-  walk(status: string): Promise<Found> {
+  walk(status: string, pet: number): Promise<Found> {
+    this.setPet(pet);
     this.status.textContent = status;
     this.layer.classList.remove("hidden");
     this.stick.enabled = true;
@@ -210,6 +218,7 @@ export class Explore {
     }
     this.me.walking = push;
     this.me.update(dt);
+    this.follow(dt, push);
 
     for (const w of this.wilds) {
       w.turnIn -= dt;
@@ -483,7 +492,87 @@ export class Explore {
     return group;
   }
 
+  /**
+   * Your leader as your pet: made again only when it has changed, as after
+   * evolving in a fight, and put down just behind you.
+   */
+  private setPet(n: number): void {
+    if (this.pet?.n === n) {
+      return;
+    }
+    this.removePet();
+    const critter = cardByNumber(n);
+    const model = buildCritter(critter);
+    const box = new THREE.Box3().setFromObject(model.group);
+    model.group.scale.setScalar(
+      (critter.form === 2 ? 1.5 : critter.form === 1 ? 1.2 : 0.9) /
+        Math.max(0.5, box.max.y),
+    );
+    const root = new THREE.Group();
+    root.add(model.group);
+    const me = this.me.root.position;
+    root.position.set(me.x - 1.5, 0, me.z + 1.5);
+    this.scene.add(root);
+    this.pet = {n, root, model, hop: 0};
+  }
+
+  /**
+   * The pet keeps up: it heads for a spot a little behind you, hopping as it
+   * goes, and when you stop it sits and looks about.
+   */
+  private follow(dt: number, push: number): void {
+    const pet = this.pet;
+    if (!pet) {
+      return;
+    }
+    const me = this.me.root.position;
+    const p = pet.root.position;
+    const gap = PET.gap;
+    const dx = me.x - p.x;
+    const dz = me.z - p.z;
+    const far = Math.hypot(dx, dz);
+    let moving = false;
+    if (far > gap) {
+      // Faster the further behind, so it never gets lost.
+      const speed = EXPLORE.speed * Math.min(1.6, 0.6 + (far - gap) * 0.5);
+      const step = Math.min(far - gap, speed * dt);
+      p.x += (dx / far) * step;
+      p.z += (dz / far) * step;
+      pet.root.rotation.y = Math.atan2(dx, dz);
+      moving = true;
+    }
+    if (far > PET.lost) {
+      // Too far to catch up: it pops up right beside you.
+      p.set(me.x - 1, 0, me.z + 1);
+    }
+    pet.hop += dt * (moving ? 9 : 2.5);
+    pet.model.group.position.y = moving
+      ? Math.abs(Math.sin(pet.hop)) * 0.25
+      : Math.abs(Math.sin(pet.hop)) * 0.03;
+    if (!moving && push === 0) {
+      // Waiting: looking from side to side.
+      pet.model.group.rotation.y = Math.sin(pet.hop * 0.6) * 0.5;
+    } else {
+      pet.model.group.rotation.y = 0;
+    }
+  }
+
+  private removePet(): void {
+    if (!this.pet) {
+      return;
+    }
+    this.scene.remove(this.pet.root);
+    this.pet.root.traverse(o => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+      }
+    });
+    this.pet.model.material.dispose();
+    this.pet = null;
+  }
+
   private clear(): void {
+    this.removePet();
     for (const w of this.wilds) {
       this.removeWild(w);
     }

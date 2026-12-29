@@ -113,7 +113,8 @@ The odds, prizes and catch chances are `PACKS` and `HUNT` in
 Hunting is a walk (`explore.ts`, `EXPLORE` in `src/config.ts`): out in a sunny
 field or a dark land, with the stick, a map in the corner showing you, the
 wild beasts and the villages. Walk into a wild beast and the fight starts;
-afterwards it is gone and another turns up somewhere else. Walk into a village
+afterwards it is gone and another turns up somewhere else. Your team leader walks with you as your pet (`PET`), hopping along behind and
+looking about when you stop. Walk into a village
 and, the first time, the villagers give you a present; they also sell things
 for your bag, and Critter Balls, for points.
 

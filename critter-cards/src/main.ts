@@ -621,6 +621,8 @@ class Game {
       const bag = Object.values(this.data.items).reduce((a, b) => a + b, 0);
       const found = await explore.walk(
         `🔮 × ${this.data.balls}   🪙 ${this.data.points}   🎒 ${bag}`,
+        // Your team leader walks with you as your pet.
+        this.data.active,
       );
       if (found.kind === "home") {
         break;
@@ -677,10 +679,14 @@ class Game {
         {id: "home", label: "Home"},
       ]);
       battle.dispose();
+      // That beast has gone from the land, caught or run off, and a new one
+      // turns up somewhere else; so the next fight is never the same one.
+      explore.replaceWild(n);
       if (choice === "home") {
-        return;
+        break;
       }
     }
+    explore.end();
   }
 }
 
