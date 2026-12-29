@@ -15,7 +15,7 @@ import type {CardArt} from "./cards";
 const WINDOW = {x: 22, y: 76, w: CARD.artWidth - 44, h: 180};
 const PICTURE = WINDOW.h * 1.1;
 
-type Action = "hop" | "spin" | "roar" | "lunge" | "wiggle";
+export type Action = "hop" | "spin" | "roar" | "lunge" | "wiggle";
 const CUTE: ReadonlyArray<Action> = ["hop", "spin", "wiggle", "hop"];
 const FIERCE: ReadonlyArray<Action> = ["roar", "lunge", "roar", "spin"];
 
@@ -39,7 +39,8 @@ export class LiveCard {
 
   constructor(parent: HTMLElement, critter: Critter, art: CardArt, cls = "") {
     this.element = document.createElement("div");
-    this.element.className = `live-card ${cls}`;
+    // A holo card's foil shimmers over the whole card, beast and all.
+    this.element.className = `live-card ${cls}${critter.holo ? " holo" : ""}`;
     parent.appendChild(this.element);
     const img = document.createElement("img");
     img.className = "live-card-face";
@@ -94,8 +95,15 @@ export class LiveCard {
   }
 
   private start(): void {
-    this.action = this.actions[Math.floor(Math.random() * this.actions.length)];
+    this.act(this.actions[Math.floor(Math.random() * this.actions.length)]);
+  }
+
+  /** Do this now: for a scripted show, like a holo card's film. */
+  act(action: Action): void {
+    this.action = action;
     this.actionTime = 0;
+    // And don't start another of its own straight after.
+    this.nextAction = 99;
   }
 
   private readonly frame = (now: number) => {

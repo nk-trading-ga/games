@@ -1205,10 +1205,15 @@ body {
   background: linear-gradient(135deg, #2a8ad6, #d6304a);
 }
 
-/* Six buttons in two columns: the boss row and the book row go full width. */
+/* Seven buttons in two columns: the boss row goes full width, and the book
+   and the shop share the last. */
 .home-button.cards {
-  grid-column: 1 / -1;
   min-height: 80px;
+}
+
+.home-button.shop {
+  min-height: 80px;
+  background: linear-gradient(135deg, #ffcf3a, #d68a00);
 }
 
 /* ---- futuristic cards --------------------------------------------------- */
@@ -1756,4 +1761,265 @@ body {
 .slot-shiny {
   border-color: #ff9ae0;
   background: rgba(255, 255, 255, 0.9);
+}
+
+/* ---- the shop ------------------------------------------------------------ */
+
+.shop-points {
+  font-size: clamp(26px, 4vw, 38px);
+  color: #ffd23f;
+  text-shadow: 0 0 16px rgba(255, 190, 0, 0.6);
+  margin: 0;
+}
+
+.shop-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.shop-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: clamp(200px, 26vw, 260px);
+  padding: 18px 14px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2);
+  text-align: center;
+}
+
+.shop-holo {
+  background: linear-gradient(
+    120deg,
+    rgba(255, 59, 92, 0.35),
+    rgba(255, 242, 122, 0.35),
+    rgba(90, 255, 122, 0.35),
+    rgba(63, 208, 255, 0.35),
+    rgba(255, 94, 207, 0.35)
+  );
+  background-size: 300% 300%;
+  animation: foil 4s linear infinite;
+}
+
+.shop-icon {
+  font-size: 56px;
+}
+
+.shop-name {
+  font-size: 24px;
+}
+
+.shop-about {
+  font-size: 16px;
+  opacity: 0.8;
+  min-height: 2.4em;
+}
+
+.shop-buy {
+  font-size: 22px;
+  padding: 0 22px;
+  min-height: 56px;
+}
+
+.shop-buy:disabled {
+  background: #6a6278;
+  font-size: 17px;
+}
+
+/* ---- holographic cards --------------------------------------------------- */
+
+@keyframes foil {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 300% 50%;
+  }
+}
+
+/* The foil, alive: bands of rainbow sliding over the whole card. */
+.live-card.holo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 7%/5%;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 59, 92, 0.35),
+    rgba(255, 242, 122, 0.4),
+    rgba(90, 255, 122, 0.35),
+    rgba(63, 208, 255, 0.4),
+    rgba(255, 94, 207, 0.35),
+    transparent 80%
+  );
+  background-size: 300% 300%;
+  mix-blend-mode: screen;
+  animation: foil 3s linear infinite;
+}
+
+.slot-holo {
+  border-color: #ff5ecf;
+  background: rgba(20, 10, 40, 0.9);
+}
+
+/* A holo card's film: the screen goes dark and still, the bars of a film
+   close in top and bottom, and the card plays in the middle. */
+.holo-film {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(circle, rgba(40, 20, 70, 0.92), #000 75%);
+  animation: film-in 0.6s ease-out;
+}
+
+@keyframes film-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.holo-film-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #000;
+}
+
+.holo-film-top {
+  top: 0;
+}
+
+.holo-film-bottom {
+  bottom: 0;
+}
+
+.holo-film-progress {
+  position: absolute;
+  left: 6%;
+  bottom: 40%;
+  height: 6px;
+  width: 0;
+  max-width: 88%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ff5ecf, #fff27a, #3fd0ff);
+  animation: film-progress linear forwards;
+}
+
+@keyframes film-progress {
+  to {
+    width: 88%;
+  }
+}
+
+.holo-film-label {
+  position: absolute;
+  top: 2.5vh;
+  left: 24px;
+  z-index: 1;
+  font-size: 18px;
+  color: #ff3b5c;
+  animation: blink 1s steps(2) infinite;
+}
+
+.holo-film-title {
+  position: absolute;
+  top: 11vh;
+  margin: 0;
+  font-size: clamp(26px, 5vw, 48px);
+  background: linear-gradient(90deg, #ff5ecf, #fff27a, #5aff7a, #3fd0ff);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.holo-film-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.holo-film-title,
+.holo-film-name,
+.holo-film-done {
+  z-index: 1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* The card you go into: it rushes up to fill the screen, then is gone. */
+.holo-film-door {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(220px, 30vw, 320px);
+  translate: -50% -50%;
+  z-index: 2;
+  border-radius: 7%/5%;
+  pointer-events: none;
+  animation: door 1.5s ease-in forwards;
+}
+
+@keyframes door {
+  0%,
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(7);
+    opacity: 0;
+  }
+}
+
+.holo-film-stage {
+  perspective: 900px;
+}
+
+.holo-film-card {
+  width: clamp(220px, 30vw, 320px);
+  animation: film-card 1.4s cubic-bezier(0.2, 1.2, 0.4, 1);
+  box-shadow:
+    0 0 40px 10px rgba(255, 94, 207, 0.6),
+    0 0 80px 20px rgba(63, 208, 255, 0.4);
+  border-radius: 7%/5%;
+}
+
+@keyframes film-card {
+  from {
+    transform: scale(0.2) rotateY(720deg);
+    opacity: 0;
+  }
+}
+
+.holo-film-name {
+  position: absolute;
+  bottom: 22vh;
+  margin: 0;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: clamp(22px, 3.5vw, 34px);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.holo-film-name.shown {
+  opacity: 1;
+}
+
+.holo-film-done {
+  position: absolute;
+  bottom: 11vh;
 }

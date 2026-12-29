@@ -10,8 +10,10 @@ import {
   EVOLVE,
   FUTURE,
   GOD,
+  HOLO,
   HUNT,
   PACKS,
+  POINTS,
   SHINY,
 } from "./config";
 import {
@@ -28,6 +30,7 @@ import {
   cardByNumber,
   cardId,
   futurize,
+  holofy,
   shinify,
   randomCard,
   specialCard,
@@ -129,6 +132,8 @@ class Game {
         await this.ladder();
       } else if (choice === "hunt") {
         await this.hunt();
+      } else if (choice === "shop") {
+        await this.menu.shop(this.data, () => this.buyHolo());
       } else if (choice === "packs") {
         await this.menu.packs(
           this.data,
@@ -140,6 +145,17 @@ class Game {
       }
       save(this.data);
     }
+  }
+
+  /**
+   * A holographic card from the shop: any card, more often a rare one, made
+   * holo. The points are already spent.
+   */
+  private buyHolo(): number {
+    const n = randomCard(PACKS.luckyOdds) + HOLO.offset;
+    this.own(n);
+    save(this.data);
+    return n;
   }
 
   /** A save from before the card book: give its starter back as a card. */
@@ -278,7 +294,9 @@ class Game {
     const plain = atForm(mine, form);
     const robot = mine.future ? futurize(plain) : plain;
     // A shiny beast stays shiny as it grows.
-    const evolved = mine.shiny ? shinify(robot) : robot;
+    const shone = mine.shiny ? shinify(robot) : robot;
+    // And a holo one stays holo.
+    const evolved = mine.holo ? holofy(shone) : shone;
     const n = cardId(evolved);
     this.own(n);
     // Its new card takes its old one's place on the team.
@@ -418,16 +436,18 @@ class Game {
         round++;
         this.data.packs += PACKS.perWin;
         this.data.balls += HUNT.ballsPerWin;
-        const prize = `You won a booster pack 🎁 and ${HUNT.ballsPerWin} Critter Balls 🔮!`;
+        this.data.points += POINTS.trainer;
+        const prize = `You won a booster pack 🎁, ${HUNT.ballsPerWin} Critter Balls 🔮 and ${POINTS.trainer} points 🪙!`;
         if (round === rounds) {
           this.data.trophies++;
           this.data.packs += PACKS.forChampion;
+          this.data.points += POINTS.champion;
           // Beating all four trainers earns a booster box too.
           this.data.boxes++;
           save(this.data);
           await this.ui.showResult(
             "🏆 Champion! 🏆",
-            `${evolved}${battle.mine.name} crushed every trainer! You win ${PACKS.forChampion + PACKS.perWin} booster packs!`,
+            `${evolved}${battle.mine.name} crushed every trainer! You win ${PACKS.forChampion + PACKS.perWin} booster packs and ${POINTS.trainer + POINTS.champion} points 🪙!`,
             battle.mine,
             [{id: "next", label: "Yay!", main: true}],
           );
@@ -506,6 +526,7 @@ class Game {
         const isNew = this.own(def.n);
         this.data.packs += BOSS.packs;
         this.data.balls += BOSS.balls;
+        this.data.points += POINTS.boss;
         const first = index === this.data.bosses;
         if (first) {
           this.data.bosses++;
@@ -524,7 +545,7 @@ class Game {
         const last = index === BOSSES.length - 1;
         await this.ui.showResult(
           last ? "👑 YOU BEAT THE DARKNESS KING! 👑" : "BOSS DEFEATED! 👹",
-          `${evolved}You won the ${foe.name} card${isNew ? " (NEW!)" : ""}, ${BOSS.packs} booster packs and ${BOSS.balls} Critter Balls!${first && !last ? ` Next boss: ${BOSSES[index + 1].title}.` : ""}${box}`,
+          `${evolved}You won the ${foe.name} card${isNew ? " (NEW!)" : ""}, ${BOSS.packs} booster packs, ${BOSS.balls} Critter Balls and ${POINTS.boss} points 🪙!${first && !last ? ` Next boss: ${BOSSES[index + 1].title}.` : ""}${box}`,
           foe,
           [
             {

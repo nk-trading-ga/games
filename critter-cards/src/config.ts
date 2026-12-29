@@ -401,3 +401,34 @@ export const SHINY = {
   /** How often, per frame, a sparkle twinkles round a shiny beast. */
   sparkle: 0.7,
 };
+
+export const HOLO = {
+  /**
+   * A holographic card's number is its ordinary card's plus this: #12 holo is
+   * 50012. Above the shinies' 30000s and the shiny futuristic 40000s.
+   */
+  offset: 50000,
+  /** Stronger than a shiny: the rarest way to have a beast. */
+  puff: 20,
+  power: 1.2,
+  /** How long its film plays before the button to carry on comes up, s. */
+  film: 7,
+  /** How often a holo card's film is of a fight with a boss. */
+  bossChance: 0.35,
+};
+
+export const POINTS = {
+  /** Points for each trainer beaten, and on top for beating all four. */
+  trainer: 10,
+  champion: 30,
+  /** Points for a boss beaten. */
+  boss: 40,
+  /**
+   * What the shop sells, for how many points. A pack is two trainer wins; a
+   * box is a full ladder and a bit; a holo card is a good few bosses — the
+   * one thing here you can't get any other way.
+   */
+  pack: 20,
+  box: 120,
+  holo: 200,
+};

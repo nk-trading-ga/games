@@ -13,7 +13,7 @@ import {
   type Look,
   type Move,
 } from "./critters";
-import {DEX, FORM_HIT, FORM_PUFF, FUTURE, PROMO, SHINY} from "./config";
+import {DEX, FORM_HIT, FORM_PUFF, FUTURE, HOLO, PROMO, SHINY} from "./config";
 import {mulberry} from "./anim";
 
 // The thousand cards. Five starters are drawn by hand in critters.ts; the rest
@@ -582,6 +582,9 @@ export const CARD_COUNT = DEX.species * 3 + 1;
 
 /** The beast on card number n, from 1 to CARD_COUNT. */
 export function cardByNumber(n: number): Critter {
+  if (n > HOLO.offset) {
+    return holofy(cardByNumber(n - HOLO.offset));
+  }
   if (n > SHINY.offset) {
     return shinify(cardByNumber(n - SHINY.offset));
   }
@@ -860,13 +863,16 @@ export function statsOf(critter: Critter): {puff: number; power: number} {
   const tier = Math.min(critter.tier, 4);
   const form = Math.min(critter.form, 2);
   const boost =
-    (critter.future ? FUTURE.power : 1) * (critter.shiny ? SHINY.power : 1);
+    (critter.future ? FUTURE.power : 1) *
+    (critter.shiny ? SHINY.power : 1) *
+    (critter.holo ? HOLO.power : 1);
   return {
     puff:
       (FORM_PUFF[form] ?? 100) +
       tier * 10 +
       (critter.future ? FUTURE.puff : 0) +
-      (critter.shiny ? SHINY.puff : 0),
+      (critter.shiny ? SHINY.puff : 0) +
+      (critter.holo ? HOLO.puff : 0),
     power: Math.round((FORM_HIT[form] ?? 1) * (1 + tier * 0.08) * boost * 100),
   };
 }
@@ -917,8 +923,22 @@ export function cardId(c: Critter): number {
   return (
     cardNumber(c) +
     (c.future ? FUTURE.offset : 0) +
-    (c.shiny ? SHINY.offset : 0)
+    (c.shiny ? SHINY.offset : 0) +
+    (c.holo ? HOLO.offset : 0)
   );
+}
+
+/** The holographic version of a beast: rainbow foil, and stronger still. */
+export function holofy(c: Critter): Critter {
+  if (c.holo || c.promo) {
+    return c;
+  }
+  return {
+    ...c,
+    holo: true,
+    name: `Holo ${c.name}`,
+    blurb: `A holographic card, the rarest of all! ${c.blurb}`,
+  };
 }
 
 /**

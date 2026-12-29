@@ -29,6 +29,8 @@ export interface SaveData {
   boxes: number;
   /** God packs owed: the next packs opened are God packs. */
   godPacks: number;
+  /** Points, won by beating trainers and bosses, to spend in the shop. */
+  points: number;
   muted: boolean;
   /** The starter picked, from before there was a card book. */
   picked?: string;
@@ -47,6 +49,7 @@ function blank(): SaveData {
     bossStreak: 0,
     boxes: 0,
     godPacks: GOD.gift,
+    points: 0,
     muted: false,
   };
 }
@@ -77,6 +80,7 @@ export function load(): SaveData {
         boxes: num(d.boxes),
         // A save from before God packs gets the gift too.
         godPacks: num(d.godPacks, GOD.gift),
+        points: num(d.points),
         muted: d.muted === true,
         picked: typeof d.picked === "string" ? d.picked : undefined,
       };

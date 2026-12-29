@@ -133,6 +133,11 @@ export interface Critter {
    * can turn up shiny, rarely; see `shinify` in dex.ts.
    */
   shiny?: boolean;
+  /**
+   * A holographic card: rainbow foil, a film of the beast when it's found,
+   * and only ever bought with points in the shop. See `holofy` in dex.ts.
+   */
+  holo?: boolean;
   /** Stretch: how wide and tall it is next to the plain body plan. */
   shape: {wide: number; tall: number};
   /** 0 common, 1 rare, 2 epic: how rare its first form is. */

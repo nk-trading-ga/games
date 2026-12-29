@@ -113,7 +113,7 @@ function portrait(critter: Critter, back = false): HTMLCanvasElement {
 
 /** Which card art goes with a beast in a form. */
 export function cardKey(critter: Critter): string {
-  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}${critter.promo ? `:promo${critter.promo}` : ""}${critter.shiny ? ":shiny" : ""}`;
+  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}${critter.promo ? `:promo${critter.promo}` : ""}${critter.shiny ? ":shiny" : ""}${critter.holo ? ":holo" : ""}`;
 }
 
 /** A four-pointed twinkle, the sparkle on a shiny card. */
@@ -202,6 +202,20 @@ function drawFace(
     ["#3fd0ff", "#9a5bff", "#ff5ecf", "#ffd23a", "#5aff7a", "#3fd0ff"].forEach(
       (c, i, all) => edge.addColorStop(i / (all.length - 1), c),
     );
+    g.fillStyle = edge;
+  } else if (critter.holo) {
+    // Holographic: a bright rainbow foil edge, every colour at once.
+    const edge = g.createLinearGradient(0, 0, W, H);
+    [
+      "#ff3b5c",
+      "#ffb52e",
+      "#fff27a",
+      "#5aff7a",
+      "#3fd0ff",
+      "#9a5bff",
+      "#ff5ecf",
+      "#ff3b5c",
+    ].forEach((c, i, all) => edge.addColorStop(i / (all.length - 1), c));
     g.fillStyle = edge;
   } else if (critter.shiny) {
     // Shiny: a pearly edge, silver shot through with soft rainbow.
@@ -504,6 +518,35 @@ function drawFace(
     g.textAlign = "left";
   }
 
+  if (critter.holo) {
+    // Rainbow foil over the picture: bands of colour on a slant, laid on
+    // lightly so the beast still shows through.
+    g.save();
+    roundRect(g, wx, wy, ww, wh, 12);
+    g.clip();
+    g.globalCompositeOperation = "screen";
+    g.globalAlpha = 0.32;
+    const foil = g.createLinearGradient(wx, wy + wh, wx + ww, wy);
+    const bands = ["#ff3b5c", "#fff27a", "#5aff7a", "#3fd0ff", "#ff5ecf"];
+    for (let i = 0; i <= 10; i++) {
+      foil.addColorStop(i / 10, bands[i % bands.length]);
+    }
+    g.fillStyle = foil;
+    g.fillRect(wx, wy, ww, wh);
+    g.restore();
+    g.fillStyle = "rgba(20,10,40,0.85)";
+    roundRect(g, wx + ww - 92, wy + 6, 86, 24, 12);
+    g.fill();
+    const word = g.createLinearGradient(wx + ww - 80, 0, wx + ww - 14, 0);
+    ["#ff5ecf", "#fff27a", "#3fd0ff"].forEach((c, i) =>
+      word.addColorStop(i / 2, c),
+    );
+    g.fillStyle = word;
+    g.font = `bold 14px ${FONT}`;
+    g.textAlign = "center";
+    g.fillText("🌈 HOLO", wx + ww - 49, wy + 23);
+    g.textAlign = "left";
+  }
   if (critter.shiny) {
     // Twinkles all over the picture, and a SHINY tag in its corner.
     const twinkle = mulberry(cardId(critter));

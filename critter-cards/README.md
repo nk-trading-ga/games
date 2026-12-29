@@ -108,6 +108,24 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Points and the shop 🛒
+
+Beating a trainer wins points (`POINTS` in `src/config.ts`), beating all four
+wins more, and a boss more still. The Shop on the home screen spends them on
+booster packs, booster boxes, and holographic cards — which are found nowhere
+else.
+
+## Holographic cards 🌈
+
+A holo card is any card in rainbow foil (its number plus 50000; `holofy` in
+`dex.ts`), stronger than a shiny, with foil that shimmers on its live card.
+Buying one plays its film (`holo.ts`): you go into the card, and find a moment
+of a fight frozen in time in the beast's own place — it in mid-leap, its blast
+hanging in the air, a Mega it beats or a boss knocked back — while the camera
+drifts round it. Everything in the film comes from the card's number, so every
+holo card's film is different and always its own. Its details have a button to
+watch it again.
+
 ## Epic battles ⚡
 
 A fight with a rare beast in it — Super Rare or better, futuristic, promo or
@@ -359,6 +377,7 @@ src/
   cards.ts     card art drawn on a canvas, with a portrait rendered from the model
   places.ts    the 24 scenes behind the beasts on cards: each kind's home, sunny or stormy
   alive.ts     LiveCard: a card with its beast moving on it in 3D
+  holo.ts      a holo card's film: a frozen moment of a fight
   team.ts      your team of up to six: who is on it, the leader, filling empty places
   trainers.ts  the trainers who stand behind the beasts in a fight, and their gestures
   stage.ts     renderer, the darkness city and its storm, camera, particles

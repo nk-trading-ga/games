@@ -24,7 +24,7 @@ import {
   type Critter,
   type Move,
 } from "./critters";
-import {NEON, futurize, shinify, statsOf} from "./dex";
+import {NEON, futurize, holofy, shinify, statsOf} from "./dex";
 import {isHeavy, reactionOf, styleOf, type Melee, type Reaction} from "./moves";
 import {Effects} from "./effects";
 import {buildCritter, type CritterModel} from "./models";
@@ -37,7 +37,13 @@ const SHINY_COLOURS = [0xfff27a, 0x8ae9ff, 0xff9ae0, 0xb6ff9a];
 
 /** A beast rare enough to make any fight it is in an Epic Battle. */
 export function isEpic(c: Critter): boolean {
-  return rarityOf(c) >= EPIC.minRarity || !!c.future || !!c.promo || !!c.shiny;
+  return (
+    rarityOf(c) >= EPIC.minRarity ||
+    !!c.future ||
+    !!c.promo ||
+    !!c.shiny ||
+    !!c.holo
+  );
 }
 
 // One battle: two cards on the grass, two critters out of them, turns back and
@@ -465,7 +471,11 @@ export class Battle {
       }
     }
     // A shiny beast twinkles: white and rainbow sparkles all round it.
-    if (f.out && f.critter.shiny && Math.random() < SHINY.sparkle) {
+    if (
+      f.out &&
+      (f.critter.shiny || f.critter.holo) &&
+      Math.random() < SHINY.sparkle
+    ) {
       const a = Math.random() * Math.PI * 2;
       const r = (0.4 + Math.random() * 0.6) * f.bigness;
       this.stage.glow.emit({
@@ -1353,7 +1363,8 @@ export class Battle {
     const before = f.critter;
     const plain = atForm(before, form);
     const robot = before.future ? futurize(plain) : plain;
-    const next = before.shiny ? shinify(robot) : robot;
+    const shone = before.shiny ? shinify(robot) : robot;
+    const next = before.holo ? holofy(shone) : shone;
     const mega = form === 2;
     this.coach("player", "cheer", EVOLVE.glow + EVOLVE.burst);
     this.ui.say(

@@ -20,15 +20,16 @@ import {
   pairOf,
   statsOf,
 } from "./dex";
-import {BOX, FUTURE, PROMO, SHINY, TEAM} from "./config";
+import {BOX, FUTURE, HOLO, POINTS, PROMO, SHINY, TEAM} from "./config";
 import {join, lead} from "./team";
 import {LiveCard} from "./alive";
+import {HoloFilm, sceneOf} from "./holo";
 
 // The screens between fights: home, booster packs, the card book, and a
 // card's details.
 
 export type HomeChoice =
-  "boss" | "fight" | "hunt" | "versus" | "packs" | "cards";
+  "boss" | "fight" | "hunt" | "versus" | "packs" | "shop" | "cards";
 
 /** What the screens need to know, and to change, about the player's things. */
 export interface Collection {
@@ -46,6 +47,8 @@ export interface Collection {
   boxes: number;
   /** God packs owed: the next packs opened are God packs. */
   godPacks: number;
+  /** Points to spend in the shop. */
+  points: number;
 }
 
 const PER_PAGE = 20;
@@ -168,7 +171,12 @@ export class Menu {
         bossButton.querySelector<HTMLElement>(".home-words") ?? bossButton,
         `${"🔥".repeat(c.bossStreak)}${"⚫".repeat(BOX.streak - c.bossStreak)} Win ${BOX.streak} boss battles in a row for a 📦 booster box!`,
       );
-      big("fight", "⚔️", "Fight Trainers", "Win packs and Critter Balls");
+      big(
+        "fight",
+        "⚔️",
+        "Fight Trainers",
+        "Win packs, Critter Balls and points",
+      );
       big("versus", "👫", "2 Players", "Fight a friend on this iPad");
       big(
         "hunt",
@@ -192,6 +200,7 @@ export class Menu {
         el("span", "badge", packs, c.boxes > 0 ? "📦" : String(c.packs));
       }
       big("cards", "📖", "My Cards", `${owned} of ${CARD_COUNT} found`);
+      big("shop", "🛒", "Shop", `🪙 ${c.points} points to spend`);
       this.button(side, "small-button", "👥 Change team", go("cards"));
     });
   }
@@ -535,6 +544,133 @@ export class Menu {
     wrap.addEventListener("pointercancel", release);
   }
 
+  /**
+   * The shop: points buy booster packs, booster boxes, and holographic cards,
+   * which can't be found anywhere else. `holo` buys one and says which.
+   */
+  shop(c: Collection, holo: () => number): Promise<void> {
+    return new Promise(resolve => {
+      const show = () => {
+        const s = this.screen("shop");
+        this.button(s, "close-button", "✕", () => {
+          this.hide();
+          resolve();
+        });
+        el("h2", "screen-title", s, "🛒 Shop");
+        el("p", "shop-points", s, `🪙 ${c.points} points`);
+        el(
+          "p",
+          "screen-note",
+          s,
+          `Win trainer fights (+${POINTS.trainer}) and boss battles (+${POINTS.boss}) to get more points!`,
+        );
+        const shelf = el("div", "shop-shelf", s);
+        const item = (
+          cls: string,
+          icon: string,
+          name: string,
+          about: string,
+          price: number,
+          buy: () => void,
+        ) => {
+          const tile = el("div", `shop-item ${cls}`, shelf);
+          el("div", "shop-icon", tile, icon);
+          el("div", "shop-name", tile, name);
+          el("div", "shop-about", tile, about);
+          const can = c.points >= price;
+          const b = this.button(
+            tile,
+            "big-button shop-buy",
+            can ? `🪙 ${price}` : `Need ${price - c.points} more`,
+            () => {
+              if (c.points < price) {
+                return;
+              }
+              c.points -= price;
+              this.sounds.play("win");
+              buy();
+            },
+          );
+          b.disabled = !can;
+        };
+        item("shop-pack", "🎁", "Booster Pack", "5 cards", POINTS.pack, () => {
+          c.packs++;
+          show();
+        });
+        item(
+          "shop-box",
+          "📦",
+          "Booster Box",
+          "8 packs, bonus cards and a promo",
+          POINTS.box,
+          () => {
+            c.boxes++;
+            show();
+          },
+        );
+        item(
+          "shop-holo",
+          "🌈",
+          "Holographic Card",
+          "Super rare! Only in the shop",
+          POINTS.holo,
+          () => {
+            void this.holoFilm(s, holo()).then(show);
+          },
+        );
+      };
+      show();
+    });
+  }
+
+  /**
+   * A holographic card is found: everything stops, and its film plays — the
+   * card flies in shimmering, and its beast comes alive and shows off. Then
+   * it's yours.
+   */
+  private holoFilm(s: HTMLElement, n: number): Promise<void> {
+    const critter = cardByNumber(n);
+    const scene = sceneOf(critter);
+    return new Promise(resolve => {
+      const layer = el("div", "holo-film", s);
+      new HoloFilm(layer, critter, scene);
+      // Into the card: it fills the screen and fades, and the film is behind.
+      const door = el("img", "holo-film-door", layer);
+      door.src = this.art.url(critter);
+      el("div", "holo-film-bar holo-film-top", layer);
+      el("div", "holo-film-label", layer, "● HOLO FILM");
+      el("h2", "holo-film-title", layer, "HOLOGRAPHIC CARD!");
+      const words = el(
+        "p",
+        "holo-film-name",
+        layer,
+        `${critter.name} vs ${scene.boss ? "the boss " : ""}${scene.foe.name}!`,
+      );
+      const bottom = el("div", "holo-film-bar holo-film-bottom", layer);
+      const progress = el("div", "holo-film-progress", bottom);
+      progress.style.animationDuration = `${HOLO.film}s`;
+      const beats: Array<[number, () => void]> = [
+        [0.3, () => this.sounds.play("charge")],
+        [1.6, () => this.sounds.cry(critter)],
+        [2.4, () => words.classList.add("shown")],
+        [3.4, () => this.sounds.cry(scene.foe)],
+        [5.0, () => this.sounds.play("win")],
+      ];
+      for (const [at, beat] of beats) {
+        window.setTimeout(() => layer.isConnected && beat(), at * 1000);
+      }
+      window.setTimeout(() => {
+        if (!layer.isConnected) {
+          return;
+        }
+        this.button(layer, "big-button holo-film-done", "Awesome! 🌈", () => {
+          layer.remove();
+          resolve();
+        });
+      }, HOLO.film * 1000);
+    });
+  }
+
   /** A promo card arrives on its own: a spotlight, rays, and just it. */
   /** A God pack! Before its cards are turned over, everyone should know. */
   private godReveal(s: HTMLDivElement): Promise<void> {
@@ -720,12 +856,15 @@ export class Menu {
         const promos = ids.filter(
           n => n > PROMO.offset && n < SHINY.offset,
         ).length;
-        const shinies = ids.filter(n => n > SHINY.offset).length;
+        const shinies = ids.filter(
+          n => n > SHINY.offset && n < HOLO.offset,
+        ).length;
+        const holos = ids.filter(n => n > HOLO.offset).length;
         el(
           "h2",
           "screen-title",
           s,
-          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}${promos ? `  ·  ⭐ ${promos} promo` : ""}${shinies ? `  ·  ✨ ${shinies} shiny` : ""}`,
+          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}${promos ? `  ·  ⭐ ${promos} promo` : ""}${shinies ? `  ·  ✨ ${shinies} shiny` : ""}${holos ? `  ·  🌈 ${holos} holo` : ""}`,
         );
         const numbers = onlyMine
           ? Object.keys(c.owned)
@@ -758,14 +897,18 @@ export class Menu {
             slotN <= CARD_COUNT && (c.owned[slotN + FUTURE.offset] ?? 0) > 0;
           const shiny =
             slotN <= CARD_COUNT && (c.owned[slotN + SHINY.offset] ?? 0) > 0;
+          const holo =
+            slotN <= CARD_COUNT && (c.owned[slotN + HOLO.offset] ?? 0) > 0;
           const n =
             (c.owned[slotN] ?? 0) > 0
               ? slotN
-              : shiny
-                ? slotN + SHINY.offset
-                : robot
-                  ? slotN + FUTURE.offset
-                  : slotN;
+              : holo
+                ? slotN + HOLO.offset
+                : shiny
+                  ? slotN + SHINY.offset
+                  : robot
+                    ? slotN + FUTURE.offset
+                    : slotN;
           const count = c.owned[n] ?? 0;
           if (count === 0) {
             const slot = el("div", "slot slot-empty", grid);
@@ -784,7 +927,9 @@ export class Menu {
           if (count > 1) {
             el("span", "slot-count", slot, `×${count}`);
           }
-          if (shiny || n > SHINY.offset) {
+          if (holo || n > HOLO.offset) {
+            el("span", "slot-robot slot-holo", slot, "🌈");
+          } else if (shiny || n > SHINY.offset) {
             el("span", "slot-robot slot-shiny", slot, "✨");
           } else if (robot || (n > FUTURE.offset && n < PROMO.offset)) {
             el("span", "slot-robot", slot, "🤖");
@@ -843,7 +988,7 @@ export class Menu {
         "div",
         "detail-rarity",
         info,
-        `${critter.promo ? `#P${critter.promo}` : `#${cardNumber(critter)}`} · ${RARITY_STARS[rarity]} ${critter.promo ? "⭐ Promo card" : `${critter.shiny ? "✨ Shiny " : ""}${critter.future ? "🤖 Futuristic" : RARITY[rarity]}`}`,
+        `${critter.promo ? `#P${critter.promo}` : `#${cardNumber(critter)}`} · ${RARITY_STARS[rarity]} ${critter.promo ? "⭐ Promo card" : `${critter.holo ? "🌈 Holo " : ""}${critter.shiny ? "✨ Shiny " : ""}${critter.future ? "🤖 Futuristic" : RARITY[rarity]}`}`,
       );
       stars.style.color = RARITY_COLOUR[rarity];
       const stats = statsOf(critter);
@@ -920,6 +1065,11 @@ export class Menu {
           lead(c, n);
           this.sounds.cry(critter);
           close();
+        });
+      }
+      if (critter.holo && owned) {
+        this.button(info, "small-button", "🎬 Watch its film", () => {
+          void this.holoFilm(this.root, n);
         });
       }
       if (c.active === n) {
