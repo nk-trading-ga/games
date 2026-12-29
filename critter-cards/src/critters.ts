@@ -128,6 +128,11 @@ export interface Critter {
    * in a pack, only on their own in a booster box. See PROMOS in dex.ts.
    */
   promo?: number;
+  /**
+   * A shiny version: the same beast in different colours, sparkling. Any card
+   * can turn up shiny, rarely; see `shinify` in dex.ts.
+   */
+  shiny?: boolean;
   /** Stretch: how wide and tall it is next to the plain body plan. */
   shape: {wide: number; tall: number};
   /** 0 common, 1 rare, 2 epic: how rare its first form is. */

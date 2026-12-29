@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import {mulberry} from "./anim";
 import {CARD} from "./config";
 import {
   FORM_NAME,
@@ -11,7 +12,15 @@ import {
   type Critter,
 } from "./critters";
 import {buildCritter} from "./models";
-import {NEON, cardByNumber, linkOf, pairOf, type CardSet} from "./dex";
+import {
+  NEON,
+  cardByNumber,
+  cardId,
+  linkOf,
+  pairOf,
+  statsOf,
+  type CardSet,
+} from "./dex";
 import {paintPlace} from "./places";
 import {RoomEnvironment} from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -104,7 +113,25 @@ function portrait(critter: Critter, back = false): HTMLCanvasElement {
 
 /** Which card art goes with a beast in a form. */
 export function cardKey(critter: Critter): string {
-  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}${critter.promo ? `:promo${critter.promo}` : ""}`;
+  return `${critter.id}:${critter.form}${critter.future ? ":future" : ""}${critter.promo ? `:promo${critter.promo}` : ""}${critter.shiny ? ":shiny" : ""}`;
+}
+
+/** A four-pointed twinkle, the sparkle on a shiny card. */
+function star(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  colour: string,
+): void {
+  g.fillStyle = colour;
+  g.beginPath();
+  g.moveTo(x, y - r);
+  g.quadraticCurveTo(x, y, x + r, y);
+  g.quadraticCurveTo(x, y, x, y + r);
+  g.quadraticCurveTo(x, y, x - r, y);
+  g.quadraticCurveTo(x, y, x, y - r);
+  g.fill();
 }
 
 function roundRect(
@@ -173,6 +200,13 @@ function drawFace(
     // Futuristic: a rainbow holographic edge round dark brushed metal.
     const edge = g.createLinearGradient(0, 0, W, H);
     ["#3fd0ff", "#9a5bff", "#ff5ecf", "#ffd23a", "#5aff7a", "#3fd0ff"].forEach(
+      (c, i, all) => edge.addColorStop(i / (all.length - 1), c),
+    );
+    g.fillStyle = edge;
+  } else if (critter.shiny) {
+    // Shiny: a pearly edge, silver shot through with soft rainbow.
+    const edge = g.createLinearGradient(0, 0, W, H);
+    ["#ffffff", "#ffd6f5", "#c9f2ff", "#fff6b8", "#d8ffd0", "#ffffff"].forEach(
       (c, i, all) => edge.addColorStop(i / (all.length - 1), c),
     );
     g.fillStyle = edge;
@@ -470,6 +504,28 @@ function drawFace(
     g.textAlign = "left";
   }
 
+  if (critter.shiny) {
+    // Twinkles all over the picture, and a SHINY tag in its corner.
+    const twinkle = mulberry(cardId(critter));
+    for (let i = 0; i < 14; i++) {
+      star(
+        g,
+        wx + twinkle() * ww,
+        wy + twinkle() * (wh - 30),
+        3 + twinkle() * 7,
+        ["#ffffff", "#fff27a", "#8ae9ff", "#ff9ae0"][i % 4],
+      );
+    }
+    g.fillStyle = "rgba(255,255,255,0.92)";
+    roundRect(g, wx + ww - 92, wy + 6, 86, 24, 12);
+    g.fill();
+    g.fillStyle = "#b0389a";
+    g.font = `bold 14px ${FONT}`;
+    g.textAlign = "center";
+    g.fillText("✨ SHINY", wx + ww - 49, wy + 23);
+    g.textAlign = "left";
+  }
+
   // The details: kind and size, where it lives, a line about it, its moves.
   g.fillStyle = "rgba(255,255,255,0.93)";
   roundRect(g, wx, 264, ww, H - 264 - 20, 12);
@@ -497,6 +553,23 @@ function drawFace(
   critter.moves.forEach((move, i) => {
     g.fillText(`${move.icon} ${move.name}`, left, 359 + i * 20);
   });
+  // Its health and attack, the numbers the battle really uses: health is the
+  // puff it starts with, attack scales every hit it lands.
+  const stats = statsOf(critter);
+  const badge = (text: string, colour: string, y: number) => {
+    g.font = `bold 15px ${FONT}`;
+    const bw = g.measureText(text).width + 16;
+    const bx = wx + ww - 8 - bw;
+    g.fillStyle = colour;
+    roundRect(g, bx, y, bw, 24, 12);
+    g.fill();
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.fillText(text, bx + bw / 2, y + 17);
+    g.textAlign = "left";
+  };
+  badge(`❤️ ${stats.puff} HP`, "#e8455a", 352);
+  badge(`⚔️ ${stats.power} ATK`, "#3a6fd8", 382);
   return canvas;
 }
 

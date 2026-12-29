@@ -1714,3 +1714,46 @@ body {
 .stack-card.dragging {
   transition: none;
 }
+
+/* The Epic Battle sign: the boss warning's shape, in gold. */
+.epic-warning {
+  background: radial-gradient(
+    circle,
+    rgba(255, 190, 30, 0.45),
+    rgba(0, 0, 0, 0.7)
+  );
+}
+
+.epic-warning .boss-warning-top {
+  color: #ffd23f;
+  text-shadow: 0 0 24px #ffb800;
+}
+
+.epic-warning .boss-warning-name {
+  text-shadow:
+    0 4px 0 #4a3000,
+    0 0 30px #ffd23f;
+}
+
+/* A shiny card, turned over: a pearly rainbow glow that twinkles. */
+.flip.flipped.shiny {
+  box-shadow:
+    0 0 24px 8px #ffffff,
+    0 0 46px 12px rgba(255, 154, 224, 0.7);
+  animation:
+    deal 400ms ease-out backwards,
+    twinkle 1.2s ease-in-out infinite alternate 600ms;
+}
+
+@keyframes twinkle {
+  to {
+    box-shadow:
+      0 0 30px 10px #fff27a,
+      0 0 52px 14px rgba(138, 233, 255, 0.8);
+  }
+}
+
+.slot-shiny {
+  border-color: #ff9ae0;
+  background: rgba(255, 255, 255, 0.9);
+}

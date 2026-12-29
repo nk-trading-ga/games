@@ -363,3 +363,41 @@ export const TEAM = {
    */
   size: 6,
 };
+
+export const EPIC = {
+  /**
+   * A fight is an Epic Battle when either beast in it is at least this rare
+   * (2 is Super Rare: every Mega, and the strongest evolved beasts). Bosses
+   * have their own arrival and are left as they are.
+   */
+  minRarity: 2,
+  /** Seconds the EPIC BATTLE banner is up. */
+  banner: 2.6,
+  /** How often, per frame, a gold sparkle rises round an epic beast. */
+  sparkle: 0.5,
+  /** The gold of an epic beast's sparkles and its banner. */
+  gold: 0xffd23f,
+};
+
+export const SHINY = {
+  /**
+   * A shiny card's number is its ordinary card's plus this, the way a
+   * futuristic one's is: #12 shiny is 30012. Above the promos' 20000s.
+   */
+  offset: 30000,
+  /** How often a card turns up shiny: in a pack, its lucky card, a hunt. */
+  packChance: 0.03,
+  luckyChance: 0.08,
+  huntChance: 0.08,
+  /**
+   * How far round the colour wheel a shiny's colours are turned, 0 to 1:
+   * about a third, so a red beast comes out green-gold or blue, never a
+   * slightly different red.
+   */
+  hue: 0.38,
+  /** A little stronger than the ordinary one: more puff, harder hits. */
+  puff: 10,
+  power: 1.1,
+  /** How often, per frame, a sparkle twinkles round a shiny beast. */
+  sparkle: 0.7,
+};

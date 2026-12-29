@@ -6,6 +6,8 @@ import {
   ARENA,
   BATTLE,
   CARD,
+  EPIC,
+  SHINY,
   EVOLVE,
   BOSS,
   HUNT,
@@ -22,13 +24,21 @@ import {
   type Critter,
   type Move,
 } from "./critters";
-import {NEON, futurize, statsOf} from "./dex";
+import {NEON, futurize, shinify, statsOf} from "./dex";
 import {isHeavy, reactionOf, styleOf, type Melee, type Reaction} from "./moves";
 import {Effects} from "./effects";
 import {buildCritter, type CritterModel} from "./models";
 import type {Stage} from "./stage";
 import type {Side, UI} from "./ui";
 import {TrainerFigure, type TrainerAction} from "./trainers";
+
+/** The colours a shiny beast's sparkles twinkle in, besides white. */
+const SHINY_COLOURS = [0xfff27a, 0x8ae9ff, 0xff9ae0, 0xb6ff9a];
+
+/** A beast rare enough to make any fight it is in an Epic Battle. */
+export function isEpic(c: Critter): boolean {
+  return rarityOf(c) >= EPIC.minRarity || !!c.future || !!c.promo || !!c.shiny;
+}
 
 // One battle: two cards on the grass, two critters out of them, turns back and
 // forth until one of them is out of puff and goes back into its card.
@@ -433,6 +443,46 @@ export class Battle {
       }
     }
 
+    // An epic beast shines: gold sparkles rising round it all the time.
+    if (f.out && this.epic && isEpic(f.critter)) {
+      if (Math.random() < EPIC.sparkle) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.7 * f.bigness;
+        this.stage.glow.emit({
+          at: new THREE.Vector3(
+            f.root.position.x + Math.cos(a) * r,
+            0.2 + Math.random() * f.bigness,
+            f.root.position.z + Math.sin(a) * r,
+          ),
+          count: 1,
+          spread: 0.1,
+          life: [0.6, 1.1],
+          size: [0.18, 0.02],
+          color: [0xffffff, EPIC.gold],
+          alpha: [0.9, 0],
+          gravity: -1.5,
+        });
+      }
+    }
+    // A shiny beast twinkles: white and rainbow sparkles all round it.
+    if (f.out && f.critter.shiny && Math.random() < SHINY.sparkle) {
+      const a = Math.random() * Math.PI * 2;
+      const r = (0.4 + Math.random() * 0.6) * f.bigness;
+      this.stage.glow.emit({
+        at: new THREE.Vector3(
+          f.root.position.x + Math.cos(a) * r,
+          0.1 + Math.random() * 1.4 * f.bigness,
+          f.root.position.z + Math.sin(a) * r,
+        ),
+        count: 1,
+        spread: 0.05,
+        life: [0.3, 0.6],
+        size: [0.02, 0.26],
+        color: [0xffffff, SHINY_COLOURS[Math.floor(Math.random() * 4)]],
+        alpha: [1, 0],
+        gravity: 0,
+      });
+    }
     // A futuristic beast's rocket boosters, always burning.
     if (f.out && f.model.boosters.length) {
       f.model.group.updateWorldMatrix(true, false);
@@ -533,8 +583,14 @@ export class Battle {
   async run(): Promise<Outcome> {
     this.ui.setPuff("player", this.player.puff, this.player.maxPuff);
     this.ui.setPuff("foe", this.foe.puff, this.foe.maxPuff);
+    this.epic = this.isEpicBattle();
     if (this.boss) {
       await this.bossIntro(this.boss);
+    } else if (this.epic) {
+      await this.epicIntro();
+    }
+    if (this.boss) {
+      // Already here.
     } else if (this.wild) {
       this.ui.say(`A wild ${this.foe.critter.name} appeared!`);
       await this.emerge(this.foe);
@@ -624,6 +680,21 @@ export class Battle {
 
   /** How many of your team have been knocked out so far. */
   private out = 0;
+
+  /**
+   * An Epic Battle: a rare beast on either side, so the storm breaks and rare
+   * beasts sparkle gold. Not for bosses, which have their own arrival.
+   */
+  private epic = false;
+
+  private isEpicBattle(): boolean {
+    return (
+      !this.boss &&
+      (isEpic(this.player.critter) ||
+        isEpic(this.foe.critter) ||
+        this.bench.some(isEpic))
+    );
+  }
 
   /**
    * One of your team is knocked out: the next comes out of its card in its
@@ -735,6 +806,7 @@ export class Battle {
     f.squash = 0.25;
     f.out = true;
     this.sounds.cry(f.critter);
+    this.epicLanding(f);
     await this.hop(f, 0.35, 0.3);
   }
 
@@ -1280,7 +1352,8 @@ export class Battle {
     const f = this.player;
     const before = f.critter;
     const plain = atForm(before, form);
-    const next = before.future ? futurize(plain) : plain;
+    const robot = before.future ? futurize(plain) : plain;
+    const next = before.shiny ? shinify(robot) : robot;
     const mega = form === 2;
     this.coach("player", "cheer", EVOLVE.glow + EVOLVE.burst);
     this.ui.say(
@@ -1415,6 +1488,32 @@ export class Battle {
     this.stage.shake(0.3, 0.8);
     this.sounds.cry(this.foe.critter);
     await this.clock.wait(0.6);
+  }
+
+  /**
+   * A rare beast is fighting: the storm breaks, lightning strikes, and a
+   * great gold EPIC BATTLE sign comes up before anyone is sent out.
+   */
+  private async epicIntro(): Promise<void> {
+    this.stage.setStorm(true);
+    this.stage.strike();
+    this.sounds.play("thunder");
+    this.stage.shake(0.12, 1.2);
+    const rare = isEpic(this.foe.critter) ? this.foe : this.player;
+    this.ui.epicBanner(rare.critter.name);
+    await this.clock.wait(EPIC.banner * 0.5);
+    this.stage.strike();
+    await this.clock.wait(EPIC.banner * 0.5);
+  }
+
+  /** An epic beast lands: lightning comes down right beside it. */
+  private epicLanding(f: Fighter): void {
+    if (!this.epic || !isEpic(f.critter)) {
+      return;
+    }
+    this.stage.strike();
+    this.sounds.play("thunder");
+    this.stage.shake(0.2, 0.6);
   }
 
   /** Half its puff gone, a boss loses its temper. */

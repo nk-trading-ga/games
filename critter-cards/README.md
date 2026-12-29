@@ -108,6 +108,29 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Epic battles ⚡
+
+A fight with a rare beast in it — Super Rare or better, futuristic, promo or
+shiny, on either side or anywhere on your team — is an Epic Battle (`EPIC` in
+`src/config.ts`): the storm breaks, a gold EPIC BATTLE sign comes up, lightning
+lands beside each rare beast as it comes out, and rare beasts sparkle gold all
+fight long. Bosses keep their own arrival.
+
+## Health and attack
+
+Every card shows its ❤️ HP and ⚔️ ATK, from `statsOf` in `dex.ts` — the same
+numbers the battle uses: HP is the puff it starts with, and ATK scales every
+hit it lands (100 is a plain first form).
+
+## Shiny cards ✨
+
+Any card can turn up shiny (`SHINY` in `src/config.ts`): the same beast with
+its colours turned round the colour wheel, a pearly rainbow card edge covered
+in twinkles, a SHINY tag, a little more HP and ATK, and sparkles round it in
+battle. A shiny card's number is its plain one's plus 30000. They come in packs
+(more often as the lucky card), on the hunt, as one of a box's bonus cards and
+as the first card of a God pack, and they stay shiny when they evolve.
+
 ## Your team 👥
 
 You fight with a team of up to six (`TEAM` in `src/config.ts`, `team.ts`).

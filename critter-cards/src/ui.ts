@@ -223,6 +223,15 @@ export class UI {
     window.setTimeout(() => w.remove(), 2600);
   }
 
+  /** The great gold sign that a rare beast has made this an Epic Battle. */
+  epicBanner(name: string): void {
+    const w = el("div", "boss-warning epic-warning", this.root);
+    el("div", "boss-warning-top", w, "⚡ EPIC BATTLE ⚡");
+    el("div", "boss-warning-name", w, name);
+    el("div", "boss-warning-title", w, "A super rare beast is here!");
+    window.setTimeout(() => w.remove(), 2600);
+  }
+
   /** The foe's panel as a boss's: wide, across the top, in red. */
   setBoss(on: boolean): void {
     this.panels.foe.root.classList.toggle("panel-boss", on);

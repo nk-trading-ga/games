@@ -1,9 +1,19 @@
 import "./style.css";
 import {Clock} from "./anim";
 import {Sounds} from "./audio";
-import {Battle, type BossFight, type Trainer} from "./battle";
+import {Battle, isEpic, type BossFight, type Trainer} from "./battle";
 import {CardArt} from "./cards";
-import {BATTLE, BOSS, BOX, EVOLVE, FUTURE, GOD, HUNT, PACKS} from "./config";
+import {
+  BATTLE,
+  BOSS,
+  BOX,
+  EVOLVE,
+  FUTURE,
+  GOD,
+  HUNT,
+  PACKS,
+  SHINY,
+} from "./config";
 import {
   CRITTERS,
   SPECIES,
@@ -18,6 +28,7 @@ import {
   cardByNumber,
   cardId,
   futurize,
+  shinify,
   randomCard,
   specialCard,
   randomPromo,
@@ -176,6 +187,10 @@ class Game {
       if (Math.random() < (lucky ? FUTURE.luckyChance : FUTURE.packChance)) {
         n += FUTURE.offset;
       }
+      // And now and then a shiny one, in colours of its own.
+      if (Math.random() < (lucky ? SHINY.luckyChance : SHINY.packChance)) {
+        n += SHINY.offset;
+      }
       cards.push({n, isNew: this.own(n)});
     }
     save(this.data);
@@ -199,7 +214,10 @@ class Game {
       const mega = cardNumber(
         atForm(cardByNumber(randomCard([0, 0, 0, 1, 0], set)), 2),
       );
-      cards.push(last ? mega + FUTURE.offset : mega);
+      // The first is shiny, the last futuristic.
+      cards.push(
+        last ? mega + FUTURE.offset : i === 0 ? mega + SHINY.offset : mega,
+      );
     }
     return cards;
   }
@@ -223,6 +241,9 @@ class Game {
       let n = randomCard(odds, set);
       if (i === robot) {
         n += FUTURE.offset;
+      } else if (i === (robot + 1) % BOX.bonus.length) {
+        // And another is shiny.
+        n += SHINY.offset;
       }
       return {n, isNew: this.own(n)};
     });
@@ -255,7 +276,9 @@ class Game {
     const before = mine.name;
     await battle.evolve(form);
     const plain = atForm(mine, form);
-    const evolved = mine.future ? futurize(plain) : plain;
+    const robot = mine.future ? futurize(plain) : plain;
+    // A shiny beast stays shiny as it grows.
+    const evolved = mine.shiny ? shinify(robot) : robot;
     const n = cardId(evolved);
     this.own(n);
     // Its new card takes its old one's place on the team.
@@ -283,7 +306,13 @@ class Game {
     this.ui.showBattle(mine, foe, trainer.name, 0, 1);
     // A cute first-form beast is met in a sunny meadow; anything fierce, and
     // every boss, in the darkness city.
-    const cute = foe.form === 0 && !foe.future && !foe.promo && !boss;
+    // An Epic Battle's storm needs the city's roofs to strike, so a rare
+    // beast on your team takes the fight there too.
+    const epic =
+      isEpic(foe) ||
+      isEpic(mine) ||
+      (!versus && this.data.team.some(n => isEpic(cardByNumber(n))));
+    const cute = foe.form === 0 && !foe.future && !foe.promo && !boss && !epic;
     this.stage.setMood(cute ? "calm" : "dark");
     if (versus) {
       this.ui.setOwner("player", "Player 1");
@@ -537,6 +566,9 @@ class Game {
       let n = randomCard(HUNT.odds);
       if (Math.random() < FUTURE.huntChance) {
         n += FUTURE.offset;
+      }
+      if (Math.random() < SHINY.huntChance) {
+        n += SHINY.offset;
       }
       const wild = cardByNumber(n);
       const trainer: Trainer = {

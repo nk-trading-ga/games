@@ -20,7 +20,7 @@ import {
   pairOf,
   statsOf,
 } from "./dex";
-import {BOX, FUTURE, PROMO, TEAM} from "./config";
+import {BOX, FUTURE, PROMO, SHINY, TEAM} from "./config";
 import {join, lead} from "./team";
 import {LiveCard} from "./alive";
 
@@ -338,7 +338,7 @@ export class Menu {
           const rarity = rarityOf(critter);
           const card = el(
             "button",
-            `flip stack-card rarity-${critter.future ? "future" : rarity}`,
+            `flip stack-card rarity-${critter.future ? "future" : rarity}${critter.shiny ? " shiny" : ""}`,
             stack,
           );
           // Lower in the pile: nudged down and right, under the ones above.
@@ -377,7 +377,7 @@ export class Menu {
           for (const {critter, rarity} of pile) {
             const small = el(
               "button",
-              `flip flipped rarity-${critter.future ? "future" : rarity}`,
+              `flip flipped rarity-${critter.future ? "future" : rarity}${critter.shiny ? " shiny" : ""}`,
               row,
             );
             const inner = el("div", "flip-inner", small);
@@ -717,12 +717,15 @@ export class Menu {
         const robots = ids.filter(
           n => n > FUTURE.offset && n < FUTURE.offset + CARD_COUNT + 1,
         ).length;
-        const promos = ids.filter(n => n > PROMO.offset).length;
+        const promos = ids.filter(
+          n => n > PROMO.offset && n < SHINY.offset,
+        ).length;
+        const shinies = ids.filter(n => n > SHINY.offset).length;
         el(
           "h2",
           "screen-title",
           s,
-          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}${promos ? `  ·  ⭐ ${promos} promo` : ""}`,
+          `My Cards  ${found} / ${CARD_COUNT}${robots ? `  ·  🤖 ${robots}` : ""}${promos ? `  ·  ⭐ ${promos} promo` : ""}${shinies ? `  ·  ✨ ${shinies} shiny` : ""}`,
         );
         const numbers = onlyMine
           ? Object.keys(c.owned)
@@ -750,12 +753,19 @@ export class Menu {
         for (const slotN of slots) {
           // A futuristic card you have shows in its plain card's place, if
           // you haven't got the plain one.
+          // So does a shiny one, before even a futuristic one.
           const robot =
             slotN <= CARD_COUNT && (c.owned[slotN + FUTURE.offset] ?? 0) > 0;
+          const shiny =
+            slotN <= CARD_COUNT && (c.owned[slotN + SHINY.offset] ?? 0) > 0;
           const n =
-            (c.owned[slotN] ?? 0) === 0 && robot
-              ? slotN + FUTURE.offset
-              : slotN;
+            (c.owned[slotN] ?? 0) > 0
+              ? slotN
+              : shiny
+                ? slotN + SHINY.offset
+                : robot
+                  ? slotN + FUTURE.offset
+                  : slotN;
           const count = c.owned[n] ?? 0;
           if (count === 0) {
             const slot = el("div", "slot slot-empty", grid);
@@ -774,7 +784,9 @@ export class Menu {
           if (count > 1) {
             el("span", "slot-count", slot, `×${count}`);
           }
-          if (robot || n > FUTURE.offset) {
+          if (shiny || n > SHINY.offset) {
+            el("span", "slot-robot slot-shiny", slot, "✨");
+          } else if (robot || (n > FUTURE.offset && n < PROMO.offset)) {
             el("span", "slot-robot", slot, "🤖");
           }
           const critter = cardByNumber(n);
@@ -831,7 +843,7 @@ export class Menu {
         "div",
         "detail-rarity",
         info,
-        `${critter.promo ? `#P${critter.promo}` : `#${cardNumber(critter)}`} · ${RARITY_STARS[rarity]} ${critter.promo ? "⭐ Promo card" : critter.future ? "🤖 Futuristic" : RARITY[rarity]}`,
+        `${critter.promo ? `#P${critter.promo}` : `#${cardNumber(critter)}`} · ${RARITY_STARS[rarity]} ${critter.promo ? "⭐ Promo card" : `${critter.shiny ? "✨ Shiny " : ""}${critter.future ? "🤖 Futuristic" : RARITY[rarity]}`}`,
       );
       stars.style.color = RARITY_COLOUR[rarity];
       const stats = statsOf(critter);
@@ -840,8 +852,8 @@ export class Menu {
         ["Height", `${critter.height} m`],
         ["Weight", `${critter.weight} kg`],
         ["Lives in", critter.home],
-        ["Puff", `❤️ ${stats.puff}`],
-        ["Power", `💪 ${stats.power}`],
+        ["Health", `❤️ ${stats.puff} HP`],
+        ["Attack", `⚔️ ${stats.power} ATK`],
         ["You have", `${c.owned[n] ?? 0}`],
       ];
       const table = el("div", "detail-table", info);
@@ -852,8 +864,14 @@ export class Menu {
       el("p", "detail-blurb", info, critter.blurb);
       // The cards it goes with: a connecting set side by side, so its picture
       // joins up, or both sides of a perspective pair.
-      const link = critter.future || critter.promo ? undefined : linkOf(n);
-      const pair = critter.future || critter.promo ? undefined : pairOf(n);
+      const link =
+        critter.future || critter.promo || critter.shiny
+          ? undefined
+          : linkOf(n);
+      const pair =
+        critter.future || critter.promo || critter.shiny
+          ? undefined
+          : pairOf(n);
       const set = link ? link.cards : pair ? PAIRS[pair.pair] : undefined;
       if (set) {
         el(

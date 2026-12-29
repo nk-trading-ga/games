@@ -1,0 +1,21 @@
+
+  VITE v5.4.21  ready in 588 ms
+
+  ➜  Local:   http://localhost:5180/
+  ➜  Network: http://192.0.2.2:5180/
+7:27:17 PM [vite] page reload src/config.ts
+7:27:17 PM [vite] page reload src/critters.ts
+7:27:17 PM [vite] page reload src/dex.ts
+7:27:17 PM [vite] page reload src/cards.ts
+7:27:17 PM [vite] page reload src/battle.ts
+7:27:18 PM [vite] page reload src/battle.ts
+7:27:18 PM [vite] page reload src/dex.ts
+7:29:18 PM [vite] page reload src/cards.ts
+7:29:21 PM [vite] page reload src/cards.ts
+7:29:26 PM [vite] page reload src/cards.ts
+7:29:48 PM [vite] page reload src/main.ts
+7:29:48 PM [vite] page reload src/menu.ts
+7:29:48 PM [vite] hmr update /src/style.css
+7:29:50 PM [vite] page reload src/menu.ts
+7:30:04 PM [vite] page reload src/battle.ts
+7:31:11 PM [vite] page reload src/menu.ts

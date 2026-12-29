@@ -13,7 +13,7 @@ import {
   type Look,
   type Move,
 } from "./critters";
-import {DEX, FORM_HIT, FORM_PUFF, FUTURE, PROMO} from "./config";
+import {DEX, FORM_HIT, FORM_PUFF, FUTURE, PROMO, SHINY} from "./config";
 import {mulberry} from "./anim";
 
 // The thousand cards. Five starters are drawn by hand in critters.ts; the rest
@@ -582,6 +582,9 @@ export const CARD_COUNT = DEX.species * 3 + 1;
 
 /** The beast on card number n, from 1 to CARD_COUNT. */
 export function cardByNumber(n: number): Critter {
+  if (n > SHINY.offset) {
+    return shinify(cardByNumber(n - SHINY.offset));
+  }
   if (n > PROMO.offset) {
     return PROMOS[Math.min(PROMOS.length, n - PROMO.offset) - 1];
   }
@@ -856,10 +859,14 @@ export function randomPromo(owned: Record<number, number>): number {
 export function statsOf(critter: Critter): {puff: number; power: number} {
   const tier = Math.min(critter.tier, 4);
   const form = Math.min(critter.form, 2);
-  const boost = critter.future ? FUTURE.power : 1;
+  const boost =
+    (critter.future ? FUTURE.power : 1) * (critter.shiny ? SHINY.power : 1);
   return {
     puff:
-      (FORM_PUFF[form] ?? 100) + tier * 10 + (critter.future ? FUTURE.puff : 0),
+      (FORM_PUFF[form] ?? 100) +
+      tier * 10 +
+      (critter.future ? FUTURE.puff : 0) +
+      (critter.shiny ? SHINY.puff : 0),
     power: Math.round((FORM_HIT[form] ?? 1) * (1 + tier * 0.08) * boost * 100),
   };
 }
@@ -907,7 +914,64 @@ export function cardId(c: Critter): number {
   if (c.promo) {
     return PROMO.offset + c.promo;
   }
-  return cardNumber(c) + (c.future ? FUTURE.offset : 0);
+  return (
+    cardNumber(c) +
+    (c.future ? FUTURE.offset : 0) +
+    (c.shiny ? SHINY.offset : 0)
+  );
+}
+
+/**
+ * The shiny version of a beast: the same beast with its colours turned round
+ * the colour wheel, a bit stronger, and sparkling wherever it goes.
+ */
+export function shinify(c: Critter): Critter {
+  if (c.shiny || c.promo) {
+    return c;
+  }
+  return {
+    ...c,
+    shiny: true,
+    name: `Shiny ${c.name}`,
+    colour: turnHue(c.colour, SHINY.hue),
+    light: turnHue(c.light, SHINY.hue),
+    blurb: `A rare shiny one, in colours nobody has seen! ${c.blurb}`,
+  };
+}
+
+/** A colour turned part way round the colour wheel, its brightness kept. */
+function turnHue(colour: number, turn: number): number {
+  const r = ((colour >> 16) & 255) / 255;
+  const g = ((colour >> 8) & 255) / 255;
+  const b = (colour & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) {
+    return colour;
+  }
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h =
+    max === r
+      ? ((g - b) / d) % 6
+      : max === g
+        ? (b - r) / d + 2
+        : (r - g) / d + 4;
+  h = (((h / 6 + turn) % 1) + 1) % 1;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+  const m = l - c / 2;
+  const [r1, g1, b1] = [
+    [c, x, 0],
+    [x, c, 0],
+    [0, c, x],
+    [0, x, c],
+    [x, 0, c],
+    [c, 0, x],
+  ][Math.floor(h * 6) % 6];
+  const to = (v: number) => Math.round((v + m) * 255);
+  return (to(r1) << 16) | (to(g1) << 8) | to(b1);
 }
 
 /** The boss fights, in order: one giant for each kind, then the king. */
