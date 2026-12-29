@@ -31,6 +31,8 @@ export interface SaveData {
   godPacks: number;
   /** Points, won by beating trainers and bosses, to spend in the shop. */
   points: number;
+  /** What is in your bag, from the villages: how many of each. */
+  items: Record<string, number>;
   muted: boolean;
   /** The starter picked, from before there was a card book. */
   picked?: string;
@@ -50,6 +52,7 @@ function blank(): SaveData {
     boxes: 0,
     godPacks: GOD.gift,
     points: 0,
+    items: {},
     muted: false,
   };
 }
@@ -81,6 +84,10 @@ export function load(): SaveData {
         // A save from before God packs gets the gift too.
         godPacks: num(d.godPacks, GOD.gift),
         points: num(d.points),
+        items:
+          d.items && typeof d.items === "object"
+            ? (d.items as Record<string, number>)
+            : {},
         muted: d.muted === true,
         picked: typeof d.picked === "string" ? d.picked : undefined,
       };

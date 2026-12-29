@@ -20,7 +20,18 @@ import {
   pairOf,
   statsOf,
 } from "./dex";
-import {BOX, FUTURE, HOLO, POINTS, PROMO, SHINY, TEAM} from "./config";
+import {
+  BOX,
+  FUTURE,
+  HOLO,
+  ITEM,
+  ITEMS,
+  POINTS,
+  PROMO,
+  SHINY,
+  TEAM,
+  type ItemId,
+} from "./config";
 import {join, lead} from "./team";
 import {LiveCard} from "./alive";
 import {HoloFilm, sceneOf} from "./holo";
@@ -49,6 +60,8 @@ export interface Collection {
   godPacks: number;
   /** Points to spend in the shop. */
   points: number;
+  /** What is in your bag. */
+  items: Record<string, number>;
 }
 
 const PER_PAGE = 20;
@@ -542,6 +555,83 @@ export class Menu {
     };
     wrap.addEventListener("pointerup", release);
     wrap.addEventListener("pointercancel", release);
+  }
+
+  /**
+   * A village, found on a hunt: the first time, the villagers give you a
+   * present; and they sell things for your bag, and Critter Balls, for points.
+   */
+  village(
+    c: Collection,
+    name: string,
+    gift: ItemId | undefined,
+  ): Promise<void> {
+    return new Promise(resolve => {
+      const show = (said: string) => {
+        const s = this.screen("shop village");
+        el("h2", "screen-title", s, `🏘️ ${name}`);
+        el("p", "screen-note", s, said);
+        el("p", "shop-points", s, `🪙 ${c.points} points`);
+        const shelf = el("div", "shop-shelf", s);
+        const item = (
+          icon: string,
+          title: string,
+          about: string,
+          price: number,
+          have: number,
+          buy: () => string,
+        ) => {
+          const tile = el("div", "shop-item", shelf);
+          el("div", "shop-icon", tile, icon);
+          el("div", "shop-name", tile, title);
+          el("div", "shop-about", tile, `${about} · you have ${have}`);
+          const can = c.points >= price;
+          const b = this.button(
+            tile,
+            "big-button shop-buy",
+            can ? `🪙 ${price}` : `Need ${price - c.points} more`,
+            () => {
+              if (c.points < price) {
+                return;
+              }
+              c.points -= price;
+              this.sounds.play("pick");
+              show(buy());
+            },
+          );
+          b.disabled = !can;
+        };
+        for (const id of Object.keys(ITEMS) as Array<ItemId>) {
+          const it = ITEMS[id];
+          item(it.icon, it.name, it.about, it.price, c.items[id] ?? 0, () => {
+            c.items[id] = (c.items[id] ?? 0) + 1;
+            return `You bought a ${it.name}! It's in your bag for battles. 🎒`;
+          });
+        }
+        item(
+          "🔮",
+          `${ITEM.ballsCount} Critter Balls`,
+          "For catching wild critters",
+          ITEM.ballsPrice,
+          c.balls,
+          () => {
+            c.balls += ITEM.ballsCount;
+            return `You bought ${ITEM.ballsCount} Critter Balls!`;
+          },
+        );
+        this.button(s, "big-button", "Keep exploring 🌲", () => {
+          this.hide();
+          resolve();
+        });
+      };
+      let hello = "Welcome! Buy things for your bag to help in battles.";
+      if (gift) {
+        c.items[gift] = (c.items[gift] ?? 0) + 1;
+        this.sounds.play("win");
+        hello = `The villagers are so happy to see you! They give you a present: ${ITEMS[gift].icon} ${ITEMS[gift].name}! 🎁`;
+      }
+      show(hello);
+    });
   }
 
   /**

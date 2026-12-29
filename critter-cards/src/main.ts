@@ -12,9 +12,11 @@ import {
   GOD,
   HOLO,
   HUNT,
+  ITEMS,
   PACKS,
   POINTS,
   SHINY,
+  type ItemId,
 } from "./config";
 import {
   CRITTERS,
@@ -39,6 +41,7 @@ import {
 } from "./dex";
 import {Menu} from "./menu";
 import {load, save, type SaveData} from "./save";
+import {Explore} from "./explore";
 import {evolved as evolvedInTeam, tidyTeam} from "./team";
 import {Stage} from "./stage";
 import {UI} from "./ui";
@@ -57,6 +60,8 @@ class Game {
   readonly art = new CardArt();
   readonly data: SaveData;
   battle?: Battle;
+  /** The land you walk in to hunt, made the first time. */
+  explore: Explore | undefined;
   /** The real-time loop; tests stop it and call `step` themselves. */
   running = true;
   private last = performance.now();
@@ -358,6 +363,15 @@ class Game {
       boss,
       versus,
       bench,
+      versus
+        ? undefined
+        : {
+            items: this.data.items,
+            use: id => {
+              this.data.items[id] = Math.max(0, (this.data.items[id] ?? 0) - 1);
+              save(this.data);
+            },
+          },
     );
   }
 
@@ -582,15 +596,45 @@ class Game {
   }
 
   /** Out into the city after a wild beast, to catch it. */
+  /** A wild beast for the land: now and then futuristic, or shiny. */
+  private rollWild(): number {
+    let n = randomCard(HUNT.odds);
+    if (Math.random() < FUTURE.huntChance) {
+      n += FUTURE.offset;
+    }
+    if (Math.random() < SHINY.huntChance) {
+      n += SHINY.offset;
+    }
+    return n;
+  }
+
+  /**
+   * Out walking in a field or a dark land: walk into a wild beast to fight it
+   * and catch it, and into a village to fill your bag.
+   */
   private async hunt(): Promise<void> {
+    this.explore ??= new Explore(this.ui.root);
+    const explore = this.explore;
+    explore.start(Math.random() < 0.5, () => this.rollWild());
     for (;;) {
-      let n = randomCard(HUNT.odds);
-      if (Math.random() < FUTURE.huntChance) {
-        n += FUTURE.offset;
+      this.ui.hideAll();
+      const bag = Object.values(this.data.items).reduce((a, b) => a + b, 0);
+      const found = await explore.walk(
+        `🔮 × ${this.data.balls}   🪙 ${this.data.points}   🎒 ${bag}`,
+      );
+      if (found.kind === "home") {
+        break;
       }
-      if (Math.random() < SHINY.huntChance) {
-        n += SHINY.offset;
+      if (found.kind === "village") {
+        const ids = Object.keys(ITEMS) as Array<ItemId>;
+        const gift = found.first
+          ? ids[Math.floor(Math.random() * ids.length)]
+          : undefined;
+        await this.menu.village(this.data, found.name, gift);
+        save(this.data);
+        continue;
       }
+      const n = found.n;
       const wild = cardByNumber(n);
       const trainer: Trainer = {
         name: "Wild",
@@ -629,7 +673,7 @@ class Game {
       }
       save(this.data);
       const choice = await this.ui.showResult(title, line, card, [
-        {id: "again", label: "Hunt again!", main: true},
+        {id: "again", label: "Keep exploring! 🌲", main: true},
         {id: "home", label: "Home"},
       ]);
       battle.dispose();

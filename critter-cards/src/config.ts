@@ -432,3 +432,60 @@ export const POINTS = {
   box: 120,
   holo: 200,
 };
+
+/** Things in your bag, from the villages, used in a fight instead of a move. */
+export type ItemId = "potion" | "berry" | "shield";
+
+export const ITEMS: Record<
+  ItemId,
+  {icon: string; name: string; about: string; price: number}
+> = {
+  potion: {
+    icon: "🧪",
+    name: "Potion",
+    about: "Gives back 60 HP",
+    price: 15,
+  },
+  berry: {
+    icon: "🍓",
+    name: "Power Berry",
+    about: "Your next 3 hits are much stronger",
+    price: 20,
+  },
+  shield: {
+    icon: "🛡️",
+    name: "Shield Leaf",
+    about: "The next 2 hits on you do half",
+    price: 20,
+  },
+};
+
+export const ITEM = {
+  /** HP a potion gives back. */
+  heal: 60,
+  /** How many hits a Power Berry makes stronger, and by how much. */
+  berryHits: 3,
+  berryHit: 1.5,
+  /** How many hits a Shield Leaf softens, and to how much. */
+  shieldHits: 2,
+  shieldHit: 0.5,
+  /** Critter Balls in the village, three at a time, for this many points. */
+  ballsPrice: 15,
+  ballsCount: 3,
+};
+
+export const EXPLORE = {
+  /** How far the land goes from the middle, in metres. */
+  radius: 42,
+  /** How fast you walk at a full push of the stick, metres a second. */
+  speed: 6,
+  /** Wild beasts about at once, and how close you get to start a fight. */
+  wilds: 7,
+  meet: 1.7,
+  /** How fast wild beasts wander. */
+  wander: 1.2,
+  /** Villages in a land, how wide one is, and how close is "in" it. */
+  villages: 2,
+  villageSize: 5,
+  enter: 3.2,
+};

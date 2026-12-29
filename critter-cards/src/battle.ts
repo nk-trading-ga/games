@@ -7,6 +7,9 @@ import {
   BATTLE,
   CARD,
   EPIC,
+  ITEM,
+  ITEMS,
+  type ItemId,
   SHINY,
   EVOLVE,
   BOSS,
@@ -77,6 +80,10 @@ interface Fighter {
   flash: number;
   /** How bright it is glowing as it evolves, 0 to 1. */
   glow: number;
+  /** Hits left that a Power Berry makes stronger. */
+  berry: number;
+  /** Hits on it left that a Shield Leaf softens. */
+  shield: number;
   /** A squash from landing or being hit, decaying back to 0. */
   squash: number;
   out: boolean;
@@ -147,6 +154,11 @@ export class Battle {
     private readonly versus = false,
     /** The rest of your team, waiting their turn, in the order they come. */
     private readonly bench: Array<Critter> = [],
+    /** Your bag of items from the villages; none in a two-player fight. */
+    private readonly bag?: {
+      items: Record<string, number>;
+      use: (id: ItemId) => void;
+    },
   ) {
     this.effects = new Effects(stage, clock, sounds);
     this.player = this.makeFighter(
@@ -271,6 +283,8 @@ export class Battle {
       charge: 0,
       flash: 0,
       glow: 0,
+      berry: 0,
+      shield: 0,
       squash: 0,
       out: false,
       bigness,
@@ -577,7 +591,8 @@ export class Battle {
         BATTLE.superCharge,
       );
       this.ui.setTurn(null);
-      if (move !== "ball") {
+      // No bag in a two-player fight, so it is always a move.
+      if (move !== "ball" && !("item" in move)) {
         await this.use(attacker, target, move);
       }
       if (target.puff <= 0) {
@@ -625,11 +640,14 @@ export class Battle {
         this.player.charge,
         BATTLE.superCharge,
         this.wild ? this.wild.balls() : undefined,
+        this.usable(),
       );
       if (move === "ball") {
         if (await this.throwBall(false)) {
           return "caught";
         }
+      } else if ("item" in move) {
+        await this.useItem(this.player, move.item);
       } else {
         await this.use(this.player, this.foe, move);
       }
@@ -1146,6 +1164,14 @@ export class Battle {
     const superHit = strong && move.power !== "tackle";
     let damage = roll(BATTLE.damage[move.power]);
     damage *= statsOf(attacker.critter).power / 100;
+    if (attacker.berry > 0) {
+      attacker.berry--;
+      damage *= ITEM.berryHit;
+    }
+    if (target.shield > 0) {
+      target.shield--;
+      damage *= ITEM.shieldHit;
+    }
     if (superHit) {
       damage *= BATTLE.superHitScale;
     }
@@ -1499,6 +1525,60 @@ export class Battle {
     this.stage.shake(0.3, 0.8);
     this.sounds.cry(this.foe.critter);
     await this.clock.wait(0.6);
+  }
+
+  /** What in the bag would do anything now: no potion at full HP. */
+  private usable(): Record<string, number> | undefined {
+    if (!this.bag) {
+      return undefined;
+    }
+    const items = {...this.bag.items};
+    if (this.player.puff >= this.player.maxPuff) {
+      delete items.potion;
+    }
+    return items;
+  }
+
+  /** An item out of the bag, used on your beast instead of a move. */
+  private async useItem(f: Fighter, id: ItemId): Promise<void> {
+    this.bag?.use(id);
+    const item = ITEMS[id];
+    this.coach(f.side, "throw");
+    this.sounds.play("charge");
+    const colour =
+      id === "potion" ? 0x5aff7a : id === "berry" ? 0xff3b5c : 0x3fd0ff;
+    for (let i = 0; i < 4; i++) {
+      this.stage.glow.emit({
+        at: new THREE.Vector3(f.root.position.x, 0.3, f.root.position.z),
+        count: 14,
+        spread: 0.8 * f.bigness,
+        life: [0.6, 1.1],
+        size: [0.3, 0.02],
+        color: [0xffffff, colour],
+        alpha: [0.9, 0],
+        gravity: -3,
+      });
+      await this.clock.wait(0.12);
+    }
+    const name = f.critter.name;
+    if (id === "potion") {
+      const before = f.puff;
+      f.puff = Math.min(f.maxPuff, f.puff + ITEM.heal);
+      this.ui.setPuff(f.side, f.puff, f.maxPuff);
+      this.ui.say(
+        `${item.icon} ${item.name}! ${name} got ${Math.round(f.puff - before)} HP back!`,
+      );
+    } else if (id === "berry") {
+      f.berry = ITEM.berryHits;
+      this.ui.say(
+        `${item.icon} ${name} ate a Power Berry! Its next hits are much stronger!`,
+      );
+    } else {
+      f.shield = ITEM.shieldHits;
+      this.ui.say(`${item.icon} ${name} is guarded by a Shield Leaf!`);
+    }
+    await this.hop(f, 0.35, 0.3);
+    await this.clock.wait(TIMING.announce);
   }
 
   /**

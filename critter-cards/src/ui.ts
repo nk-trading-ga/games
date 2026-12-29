@@ -1,3 +1,4 @@
+import {ITEMS, type ItemId} from "./config";
 import {ProgressBar} from "../../shared/progressBar";
 import {SoundButton} from "../../shared/soundButton";
 import type {Sounds} from "./audio";
@@ -298,11 +299,16 @@ export class UI {
     charge: number,
     needed: number,
     balls?: number,
-  ): Promise<Move | "ball"> {
+    bag?: Record<string, number>,
+  ): Promise<Move | "ball" | {item: ItemId}> {
     this.hush();
     this.moves.classList.remove("hidden");
     const ready = charge >= needed;
     return new Promise(resolve => {
+      this.bagButton(bag, item => {
+        this.moves.classList.add("hidden");
+        resolve({item});
+      });
       critter.moves.forEach((move, i) => {
         const b = this.moveButtons[i];
         b.replaceChildren();
@@ -329,6 +335,46 @@ export class UI {
       });
       this.ballButton(balls, () => resolve("ball"));
     });
+  }
+
+  /**
+   * The bag, beside the moves when there is anything in it: tap it to see
+   * the items, and tap one to use it instead of a move.
+   */
+  private bagButton(
+    bag: Record<string, number> | undefined,
+    onUse: (item: ItemId) => void,
+  ): void {
+    this.hud.querySelector(".bag-button")?.remove();
+    this.hud.querySelector(".bag-panel")?.remove();
+    const have = (Object.keys(ITEMS) as Array<ItemId>).filter(
+      id => (bag?.[id] ?? 0) > 0,
+    );
+    if (!bag || have.length === 0) {
+      return;
+    }
+    const b = el("button", "bag-button", this.moves, "🎒");
+    b.onclick = () => {
+      this.sounds.unlock();
+      this.sounds.play("tap");
+      const panel = el("div", "bag-panel", this.hud);
+      el("div", "bag-title", panel, "🎒 Your bag");
+      for (const id of have) {
+        const item = ITEMS[id];
+        const use = el("button", "bag-item", panel);
+        el("span", "bag-icon", use, item.icon);
+        el("span", "bag-name", use, `${item.name} × ${bag[id]}`);
+        el("span", "bag-about", use, item.about);
+        use.onclick = () => {
+          this.sounds.play("tap");
+          panel.remove();
+          b.remove();
+          onUse(id);
+        };
+      }
+      const back = el("button", "bag-back", panel, "Back");
+      back.onclick = () => panel.remove();
+    };
   }
 
   /** Only the Critter Ball button, for a wild beast too worn out to fight. */

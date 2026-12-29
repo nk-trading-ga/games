@@ -2023,3 +2023,135 @@ body {
   position: absolute;
   bottom: 11vh;
 }
+
+/* ---- hunting: walking in the land ---------------------------------------- */
+
+.explore {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+}
+
+.explore-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.explore-home {
+  position: absolute;
+  top: calc(14px + var(--safe-top, 0px));
+  left: 14px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #3b3346;
+  font-size: 22px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.explore-status {
+  position: absolute;
+  top: calc(18px + var(--safe-top, 0px));
+  left: 50%;
+  translate: -50% 0;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 22px;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.explore-hint {
+  position: absolute;
+  top: calc(70px + var(--safe-top, 0px));
+  left: 50%;
+  translate: -50% 0;
+  color: #fff;
+  font-size: 18px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  text-align: center;
+  pointer-events: none;
+}
+
+.explore-map {
+  position: absolute;
+  right: 14px;
+  bottom: calc(14px + var(--safe-bottom, 0px));
+  width: clamp(120px, 18vw, 170px);
+  height: clamp(120px, 18vw, 170px);
+  pointer-events: none;
+}
+
+/* ---- the bag, in a fight ------------------------------------------------- */
+
+.bag-button {
+  flex: 0 0 auto;
+  width: 92px;
+  min-height: 92px;
+  border-radius: 22px;
+  font-size: 44px;
+  background: #8a5a2a;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+  animation: move-in 260ms ease-out backwards;
+}
+
+.bag-panel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(130px + var(--safe-bottom));
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 92vw;
+  padding: 14px;
+  border-radius: 24px;
+  background: rgba(30, 20, 40, 0.92);
+  color: #fff;
+  z-index: 3;
+}
+
+.bag-title {
+  width: 100%;
+  text-align: center;
+  font-size: 22px;
+}
+
+.bag-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 170px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.bag-icon {
+  font-size: 38px;
+}
+
+.bag-name {
+  font-size: 18px;
+}
+
+.bag-about {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.bag-back {
+  width: 100%;
+  padding: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #3b3346;
+  font-size: 18px;
+}

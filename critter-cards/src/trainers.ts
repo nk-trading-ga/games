@@ -92,6 +92,8 @@ export class TrainerFigure {
   private readonly arms: [THREE.Group, THREE.Group];
   private action: {type: TrainerAction; t: number; time: number} | null = null;
   private time = Math.random() * 10;
+  /** How fast it is walking, 0 to 1: arms swing and it bobs along. */
+  walking = 0;
 
   constructor(name: string) {
     const look = LOOKS[name] ?? LOOKS.You;
@@ -130,6 +132,13 @@ export class TrainerFigure {
     let lz = -0.12;
     let rz = 0.12;
     const breathe = 1 + Math.sin(t * 2.4) * 0.012;
+    if (this.walking > 0) {
+      const step = Math.sin(t * 11);
+      lx += step * 0.7 * this.walking;
+      rx -= step * 0.7 * this.walking;
+      y += Math.abs(step) * 0.06 * this.walking;
+      turn *= 1 - this.walking;
+    }
     const a = this.action;
     if (a) {
       a.t += dt;

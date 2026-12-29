@@ -108,6 +108,22 @@ is drawn the first time a card is wanted, and the latest 90 are kept.
 The odds, prizes and catch chances are `PACKS` and `HUNT` in
 `src/config.ts`.
 
+## Hunting: walking in the land 🌲
+
+Hunting is a walk (`explore.ts`, `EXPLORE` in `src/config.ts`): out in a sunny
+field or a dark land, with the stick, a map in the corner showing you, the
+wild beasts and the villages. Walk into a wild beast and the fight starts;
+afterwards it is gone and another turns up somewhere else. Walk into a village
+and, the first time, the villagers give you a present; they also sell things
+for your bag, and Critter Balls, for points.
+
+## The bag 🎒
+
+Items (`ITEMS` and `ITEM`) are used in a fight instead of a move, from the bag
+button beside the moves: a Potion gives back HP (not offered at full HP), a
+Power Berry makes your next hits stronger, and a Shield Leaf softens the next
+hits on you. Not in two-player fights.
+
 ## Points and the shop 🛒
 
 Beating a trainer wins points (`POINTS` in `src/config.ts`), beating all four
@@ -377,6 +393,7 @@ src/
   cards.ts     card art drawn on a canvas, with a portrait rendered from the model
   places.ts    the 24 scenes behind the beasts on cards: each kind's home, sunny or stormy
   alive.ts     LiveCard: a card with its beast moving on it in 3D
+  explore.ts   hunting: walking in a field or a dark land, with villages
   holo.ts      a holo card's film: a frozen moment of a fight
   team.ts      your team of up to six: who is on it, the leader, filling empty places
   trainers.ts  the trainers who stand behind the beasts in a fight, and their gestures
