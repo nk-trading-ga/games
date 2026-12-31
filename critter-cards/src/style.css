@@ -2155,3 +2155,75 @@ body {
   color: #3b3346;
   font-size: 18px;
 }
+
+/* ---- gifts of packs ------------------------------------------------------ */
+
+.gift-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.gift-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.gift-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, 92vw);
+  padding: 26px 22px;
+  border-radius: 28px;
+  background: #2a1f3a;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+}
+
+.gift-title {
+  margin: 0;
+  font-size: clamp(24px, 4vw, 32px);
+}
+
+.gift-text {
+  margin: 0;
+  font-size: 19px;
+  min-height: 1.2em;
+}
+
+.gift-choices {
+  display: flex;
+  gap: 12px;
+}
+
+.gift-code {
+  padding: 12px 22px;
+  border-radius: 16px;
+  background: #fff;
+  color: #2a1f3a;
+  font-size: clamp(34px, 7vw, 52px);
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+.gift-input {
+  width: 100%;
+  max-width: 340px;
+  padding: 12px;
+  border: none;
+  border-radius: 16px;
+  font-size: 36px;
+  font-family: ui-monospace, monospace;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}

@@ -181,7 +181,7 @@ export const DEX = {
  * weights. A booster pack has five cards; the last is the lucky one.
  */
 export const PACKS = {
-  cards: 5,
+  cards: 10,
   odds: [70, 24, 5, 1, 0] as const,
   luckyOdds: [0, 60, 28, 11, 1] as const,
   /** Packs to start with, and what winning a fight earns. */
@@ -494,4 +494,13 @@ export const PET = {
   /** How far behind you your pet walks, and how far before it pops back. */
   gap: 1.8,
   lost: 12,
+};
+
+export const GIFT = {
+  /** Mixed into every gift code's check; see gift.ts. */
+  salt: 0x5eed_c0de,
+  /** How many packs at once you can send, as the buttons offer them. */
+  choices: [1, 3, 5] as const,
+  /** The most packs one code can hold. */
+  most: 9,
 };

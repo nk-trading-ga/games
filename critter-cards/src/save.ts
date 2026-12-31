@@ -33,6 +33,8 @@ export interface SaveData {
   points: number;
   /** What is in your bag, from the villages: how many of each. */
   items: Record<string, number>;
+  /** Gift codes opened in this game, so none is opened twice. */
+  redeemed: Array<string>;
   muted: boolean;
   /** The starter picked, from before there was a card book. */
   picked?: string;
@@ -53,6 +55,7 @@ function blank(): SaveData {
     godPacks: GOD.gift,
     points: 0,
     items: {},
+    redeemed: [],
     muted: false,
   };
 }
@@ -88,6 +91,9 @@ export function load(): SaveData {
           d.items && typeof d.items === "object"
             ? (d.items as Record<string, number>)
             : {},
+        redeemed: Array.isArray(d.redeemed)
+          ? d.redeemed.filter((x): x is string => typeof x === "string")
+          : [],
         muted: d.muted === true,
         picked: typeof d.picked === "string" ? d.picked : undefined,
       };

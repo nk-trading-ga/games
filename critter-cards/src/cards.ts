@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {mulberry} from "./anim";
-import {CARD} from "./config";
+import {CARD, PACKS} from "./config";
 import {
   FORM_NAME,
   KIND_ICON,
@@ -916,7 +916,7 @@ export function packArt(set: CardSet): HTMLCanvasElement {
     g.fill();
     g.fillStyle = "#ffffff";
     g.font = `bold 17px ${FONT}`;
-    g.fillText("5 CARDS", W / 2, H - 30);
+    g.fillText(`${PACKS.cards} CARDS`, W / 2, H - 30);
     g.textAlign = "left";
     // The crimped seal along the bottom.
     g.fillStyle = "rgba(255,255,255,0.25)";

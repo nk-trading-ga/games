@@ -42,6 +42,7 @@ import {
 import {Menu} from "./menu";
 import {load, save, type SaveData} from "./save";
 import {Explore} from "./explore";
+import {codeKey, makeCode, readCode} from "./gift";
 import {evolved as evolvedInTeam, tidyTeam} from "./team";
 import {Stage} from "./stage";
 import {UI} from "./ui";
@@ -119,6 +120,7 @@ class Game {
       this.data.balls += HUNT.startBalls;
       save(this.data);
     }
+    await this.giftFromLink();
     for (;;) {
       // A save from before teams gets one; new cards fill empty places.
       tidyTeam(this.data);
@@ -144,6 +146,10 @@ class Game {
           this.data,
           set => this.openPack(set),
           set => this.openBox(set),
+          {
+            send: k => this.sendGift(k),
+            receive: code => this.receiveGift(code),
+          },
         );
       } else {
         await this.menu.book(this.data);
@@ -161,6 +167,45 @@ class Game {
     this.own(n);
     save(this.data);
     return n;
+  }
+
+  /** Packs out of your game, into a code for a friend. */
+  private sendGift(packs: number): string {
+    const k = Math.min(packs, this.data.packs);
+    this.data.packs -= k;
+    const code = makeCode(k);
+    // Your own code can't come back to you.
+    this.data.redeemed.push(codeKey(code));
+    save(this.data);
+    return code;
+  }
+
+  /** A friend's code: its packs, once; 0 if not real, -1 if opened already. */
+  private receiveGift(code: string): number {
+    const packs = readCode(code);
+    if (packs <= 0) {
+      return 0;
+    }
+    const key = codeKey(code);
+    if (this.data.redeemed.includes(key)) {
+      return -1;
+    }
+    this.data.redeemed.push(key);
+    this.data.packs += packs;
+    save(this.data);
+    return packs;
+  }
+
+  /** A gift link opened the game: open it, and take it off the address. */
+  private async giftFromLink(): Promise<void> {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("gift");
+    if (!code) {
+      return;
+    }
+    url.searchParams.delete("gift");
+    window.history.replaceState(null, "", url.toString());
+    await this.menu.giftArrived(this.receiveGift(code));
   }
 
   /** A save from before the card book: give its starter back as a card. */

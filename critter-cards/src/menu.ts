@@ -23,9 +23,11 @@ import {
 import {
   BOX,
   FUTURE,
+  GIFT,
   HOLO,
   ITEM,
   ITEMS,
+  PACKS,
   POINTS,
   PROMO,
   SHINY,
@@ -35,6 +37,7 @@ import {
 import {join, lead} from "./team";
 import {LiveCard} from "./alive";
 import {HoloFilm, sceneOf} from "./holo";
+import {giftLink} from "./gift";
 
 // The screens between fights: home, booster packs, the card book, and a
 // card's details.
@@ -68,6 +71,14 @@ const PER_PAGE = 20;
 
 /** How far, in pixels, a card must be dragged to swipe it off the pile. */
 const SWIPE = 70;
+
+/** Sending and opening gifts of packs: what the menu asks the game to do. */
+export interface Gifts {
+  /** Takes the packs out of your game and gives back the code for them. */
+  send: (packs: number) => string;
+  /** Packs got from a code; 0 if it isn't a real code, -1 if used here. */
+  receive: (code: string) => number;
+}
 
 /** A card out of a pack: its number, and whether it's the first of it. */
 export interface Pulled {
@@ -228,6 +239,7 @@ export class Menu {
     c: Collection,
     open: (set: number) => {cards: Array<Pulled>; god: boolean},
     openBox: (set: number) => {promo: number; cards: Array<Pulled>},
+    gifts: Gifts,
   ): Promise<void> {
     return new Promise(resolve => {
       let set = 0;
@@ -240,6 +252,22 @@ export class Menu {
         const s = this.screen("packs");
         this.button(s, "close-button", "✕", leave);
         el("h2", "screen-title", s, boxes ? "Booster Boxes" : "Booster Packs");
+        // Packs to and from friends.
+        const giftRow = el("div", "gift-row", s);
+        if (c.packs > 0) {
+          this.button(
+            giftRow,
+            "small-button",
+            "📨 Send packs to a friend",
+            () => void this.sendGift(s, c, gifts).then(show),
+          );
+        }
+        this.button(
+          giftRow,
+          "small-button",
+          "🎟️ I got a gift code",
+          () => void this.getGift(s, gifts).then(show),
+        );
         if (c.packs <= 0 && c.boxes <= 0) {
           el("p", "screen-note", s, "No packs left. Win fights to get more!");
           this.button(s, "big-button", "Back", leave);
@@ -558,6 +586,134 @@ export class Menu {
   }
 
   /**
+   * Sending packs: pick how many, and they become a code to share. The packs
+   * leave your game as the code is made.
+   */
+  private sendGift(s: HTMLElement, c: Collection, gifts: Gifts): Promise<void> {
+    return new Promise(resolve => {
+      const layer = el("div", "gift-layer", s);
+      const card = el("div", "gift-card", layer);
+      const close = () => {
+        layer.remove();
+        resolve();
+      };
+      el("h2", "gift-title", card, "📨 Send packs to a friend");
+      el("p", "gift-text", card, "How many packs do you want to send?");
+      const row = el("div", "gift-choices", card);
+      for (const k of GIFT.choices) {
+        const b = this.button(row, "big-button", `🎁 ${k}`, () => {
+          const code = gifts.send(k);
+          card.replaceChildren();
+          el(
+            "h2",
+            "gift-title",
+            card,
+            `You sent ${k} pack${k > 1 ? "s" : ""}! 🎉`,
+          );
+          el(
+            "p",
+            "gift-text",
+            card,
+            "Give your friend this code. They tap 🎟️ I got a gift code in their game and type it in!",
+          );
+          el("div", "gift-code", card, code);
+          const link = giftLink(code);
+          const text = `I sent you ${k} Critter Cards pack${k > 1 ? "s" : ""}! 🎁 Open this link, or type the code ${code} in Open Packs: ${link}`;
+          const share = this.button(card, "big-button", "📤 Share it", () => {
+            if (navigator.share) {
+              void navigator.share({text}).catch(() => undefined);
+            } else {
+              void navigator.clipboard?.writeText(text);
+              share.textContent = "✅ Copied!";
+            }
+          });
+          this.button(card, "small-button", "Done", close);
+        });
+        b.disabled = c.packs < k;
+      }
+      this.button(card, "small-button", "Cancel", close);
+    });
+  }
+
+  /** Opening a friend's gift: type the code, and the packs are yours. */
+  private getGift(s: HTMLElement, gifts: Gifts): Promise<void> {
+    return new Promise(resolve => {
+      const layer = el("div", "gift-layer", s);
+      const card = el("div", "gift-card", layer);
+      const close = () => {
+        layer.remove();
+        resolve();
+      };
+      el("h2", "gift-title", card, "🎟️ Open a gift");
+      el("p", "gift-text", card, "Type the code your friend sent you:");
+      const input = el("input", "gift-input", card);
+      input.placeholder = "ABCD-EFGH";
+      input.maxLength = 9;
+      input.autocapitalize = "characters";
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      const said = el("p", "gift-text", card, "");
+      this.button(card, "big-button", "🎁 Open it!", () => {
+        const got = gifts.receive(input.value);
+        if (got > 0) {
+          this.sounds.play("win");
+          card.replaceChildren();
+          el(
+            "h2",
+            "gift-title",
+            card,
+            `🎉 You got ${got} pack${got > 1 ? "s" : ""}!`,
+          );
+          el(
+            "p",
+            "gift-text",
+            card,
+            "A present from your friend. Go open them!",
+          );
+          this.button(card, "big-button", "Yay!", close);
+        } else {
+          said.textContent =
+            got < 0
+              ? "That code was already opened in this game."
+              : "Hmm, that code doesn't look right. Check each letter!";
+        }
+      });
+      this.button(card, "small-button", "Cancel", close);
+    });
+  }
+
+  /** A gift that came in a link: say what it was. */
+  giftArrived(got: number): Promise<void> {
+    return new Promise(resolve => {
+      const layer = el("div", "gift-layer", this.root);
+      const card = el("div", "gift-card", layer);
+      if (got > 0) {
+        this.sounds.play("win");
+        el(
+          "h2",
+          "gift-title",
+          card,
+          `🎉 A friend sent you ${got} pack${got > 1 ? "s" : ""}!`,
+        );
+        el("p", "gift-text", card, "Find them in Open Packs.");
+      } else {
+        el(
+          "h2",
+          "gift-title",
+          card,
+          got < 0
+            ? "That gift was already opened."
+            : "That gift link is broken.",
+        );
+      }
+      this.button(card, "big-button", "OK", () => {
+        layer.remove();
+        resolve();
+      });
+    });
+  }
+
+  /**
    * A village, found on a hunt: the first time, the villagers give you a
    * present; and they sell things for your bag, and Critter Balls, for points.
    */
@@ -683,10 +839,17 @@ export class Menu {
           );
           b.disabled = !can;
         };
-        item("shop-pack", "🎁", "Booster Pack", "5 cards", POINTS.pack, () => {
-          c.packs++;
-          show();
-        });
+        item(
+          "shop-pack",
+          "🎁",
+          "Booster Pack",
+          `${PACKS.cards} cards`,
+          POINTS.pack,
+          () => {
+            c.packs++;
+            show();
+          },
+        );
         item(
           "shop-box",
           "📦",

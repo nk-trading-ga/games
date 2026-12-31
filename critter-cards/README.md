@@ -125,6 +125,17 @@ button beside the moves: a Potion gives back HP (not offered at full HP), a
 Power Berry makes your next hits stronger, and a Shield Leaf softens the next
 hits on you. Not in two-player fights.
 
+## Sending packs to friends 📨
+
+A pack holds 10 cards (`PACKS.cards`). Packs can be sent to a friend from Open
+Packs (`gift.ts`, `GIFT`): there is no server, so the packs leave your game
+and become an 8-letter code (XXXX-XXXX), shared as a link or typed in under "I
+got a gift code". A code carries how many packs it holds and a check, so a
+mistyped or made-up code is turned away; each game remembers the codes it has
+opened (`redeemed` in the save), so a code opens once per device — the same
+code on two different devices would open on both, which for a family game is
+fine. A link with `?gift=CODE` opens the gift as the game starts.
+
 ## Points and the shop 🛒
 
 Beating a trainer wins points (`POINTS` in `src/config.ts`), beating all four
@@ -395,6 +406,7 @@ src/
   places.ts    the 24 scenes behind the beasts on cards: each kind's home, sunny or stormy
   alive.ts     LiveCard: a card with its beast moving on it in 3D
   explore.ts   hunting: walking in a field or a dark land, with villages
+  gift.ts      gift codes: packs sent to and from friends
   holo.ts      a holo card's film: a frozen moment of a fight
   team.ts      your team of up to six: who is on it, the leader, filling empty places
   trainers.ts  the trainers who stand behind the beasts in a fight, and their gestures
