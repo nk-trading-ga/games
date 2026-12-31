@@ -72,6 +72,9 @@ const PER_PAGE = 20;
 /** How far, in pixels, a card must be dragged to swipe it off the pile. */
 const SWIPE = 70;
 
+/** What two players can do together. */
+export type TogetherChoice = "trainers" | "boss" | "versus" | "packs" | "back";
+
 /** Sending and opening gifts of packs: what the menu asks the game to do. */
 export interface Gifts {
   /** Takes the packs out of your game and gives back the code for them. */
@@ -240,9 +243,12 @@ export class Menu {
     open: (set: number) => {cards: Array<Pulled>; god: boolean},
     openBox: (set: number) => {promo: number; cards: Array<Pulled>},
     gifts: Gifts,
+    /** Two players opening packs together: they take turns. */
+    together = false,
   ): Promise<void> {
     return new Promise(resolve => {
       let set = 0;
+      let turn = 0;
       let boxes = c.boxes > 0;
       const leave = () => {
         this.hide();
@@ -331,6 +337,10 @@ export class Menu {
           s.querySelector(".screen-note")!.textContent =
             "✨ This one is a GOD PACK! Slide your finger across the top! ✨";
         }
+        if (together) {
+          const note = s.querySelector(".screen-note")!;
+          note.textContent = `👫 ${turn === 0 ? "Player 1" : "Player 2"}'s turn! ${note.textContent}`;
+        }
         const wrap = el(
           "div",
           boxes
@@ -348,6 +358,7 @@ export class Menu {
         strip.style.backgroundImage = `url(${url})`;
         el("span", "tear-hand", wrap, "👆");
         this.tearToOpen(wrap, strip, () => {
+          turn = 1 - turn;
           if (boxes) {
             const {promo, cards} = openBox(set);
             void this.promoReveal(s, promo).then(() =>
@@ -583,6 +594,46 @@ export class Menu {
     };
     wrap.addEventListener("pointerup", release);
     wrap.addEventListener("pointercancel", release);
+  }
+
+  /**
+   * Two players on one iPad: fight each other, team up against the trainers
+   * or a boss, or open packs taking turns.
+   */
+  together(): Promise<TogetherChoice> {
+    return new Promise(resolve => {
+      const s = this.screen("home together");
+      const go = (choice: TogetherChoice) => () => {
+        this.hide();
+        resolve(choice);
+      };
+      this.button(s, "close-button", "✕", go("back"));
+      el("h1", "home-title", s, "👫 2 Players");
+      const buttons = el("div", "home-buttons together-buttons", s);
+      const big = (
+        choice: TogetherChoice,
+        cls: string,
+        icon: string,
+        label: string,
+        sub: string,
+      ) => {
+        const b = this.button(buttons, `home-button ${cls}`, "", go(choice));
+        el("span", "home-icon", b, icon);
+        const words = el("span", "home-words", b);
+        el("span", "home-label", words, label);
+        el("span", "home-sub", words, sub);
+      };
+      big(
+        "trainers",
+        "fight",
+        "🤝",
+        "Team Up: Trainers",
+        "Both your critters against each trainer",
+      );
+      big("boss", "boss-coop", "🤝", "Team Up: Boss", "Beat a boss together!");
+      big("versus", "versus", "⚔️", "Fight Each Other", "Who will win?");
+      big("packs", "packs", "🎁", "Open Packs Together", "Take turns tearing");
+    });
   }
 
   /**

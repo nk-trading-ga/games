@@ -504,3 +504,16 @@ export const GIFT = {
   /** The most packs one code can hold. */
   most: 9,
 };
+
+export const TEAMUP = {
+  /**
+   * Two players on one side, against a trainer or a boss. Player 2's beast
+   * stands behind and to the right of Player 1's, and their trainer further
+   * back; found by projecting through the camera at iPad, portrait and phone
+   * sizes so all of it shows.
+   */
+  allySpot: {x: -0.7, z: -1.3},
+  coachSpot: {x: 0.4, z: -3.9},
+  /** The foe has this much more HP, since it is two against one. */
+  foePuff: 1.7,
+};

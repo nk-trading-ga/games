@@ -9,7 +9,7 @@ import {CRITTERS, KIND_ICON, atForm, type Critter, type Move} from "./critters";
 // panels, the moves, the message banner, the numbers that pop off a hit, and
 // the "you won" card.
 
-export type Side = "player" | "foe";
+export type Side = "player" | "foe" | "ally";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -90,7 +90,12 @@ export class UI {
       const num = el("div", "puff-num", root);
       return {root, name, owner, fill, num};
     };
-    this.panels = {player: makePanel("player"), foe: makePanel("foe")};
+    this.panels = {
+      player: makePanel("player"),
+      foe: makePanel("foe"),
+      ally: makePanel("ally"),
+    };
+    this.panels.ally.root.classList.add("hidden");
     this.round = el("div", "round", this.hud);
     this.banner = el("div", "banner hidden", this.hud);
     this.moves = el("div", "moves hidden", this.hud);
@@ -203,9 +208,19 @@ export class UI {
       p.root.classList.add("hidden");
     };
     fill("player", player, "You");
+    this.panels.ally.root.classList.add("hidden");
     fill("foe", foe, trainer);
     this.round.textContent = `Fight ${round + 1} of ${rounds}`;
     this.moves.classList.add("hidden");
+  }
+
+  /** Player 2's panel, under Player 1's, when two players team up. */
+  showAlly(critter: Critter): void {
+    const p = this.panels.ally;
+    p.name.textContent = `${KIND_ICON[critter.kind]} ${critter.name}`;
+    p.owner.textContent = "Player 2";
+    p.root.style.setProperty("--critter", css(critter.colour));
+    p.root.classList.add("hidden");
   }
 
   /** A new name on a panel, when the beast in it evolves. */

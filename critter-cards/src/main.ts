@@ -63,6 +63,8 @@ class Game {
   battle?: Battle;
   /** The land you walk in to hunt, made the first time. */
   explore: Explore | undefined;
+  /** Player 2's beast, while two players are teamed up. */
+  private partner: Critter | undefined;
   /** The real-time loop; tests stop it and call `step` themselves. */
   running = true;
   private last = performance.now();
@@ -134,7 +136,7 @@ class Game {
           await this.bossFight(i);
         }
       } else if (choice === "versus") {
-        await this.versus();
+        await this.together();
       } else if (choice === "fight") {
         await this.ladder();
       } else if (choice === "hunt") {
@@ -366,12 +368,18 @@ class Game {
     versus = false,
   ): Battle {
     // The rest of your team waits its turn; two players bring one each.
-    const bench = versus
-      ? []
-      : this.data.team
-          .filter(n => n !== this.data.active)
-          .map(n => cardByNumber(n));
+    const partner = versus ? undefined : this.partner;
+    const bench =
+      versus || partner
+        ? []
+        : this.data.team
+            .filter(n => n !== this.data.active)
+            .map(n => cardByNumber(n));
     this.ui.showBattle(mine, foe, trainer.name, 0, 1);
+    if (partner) {
+      this.ui.showAlly(partner);
+      this.ui.setOwner("player", "Player 1");
+    }
     // A cute first-form beast is met in a sunny meadow; anything fierce, and
     // every boss, in the darkness city.
     // An Epic Battle's storm needs the city's roofs to strike, so a rare
@@ -417,7 +425,58 @@ class Game {
               save(this.data);
             },
           },
+      partner,
     );
+  }
+
+  /**
+   * The 2 Players menu: team up against the trainers or a boss — Player 1
+   * with their team leader, Player 2 with any card they pick — fight each
+   * other, or open packs taking turns.
+   */
+  private async together(): Promise<void> {
+    for (;;) {
+      const mode = await this.menu.together();
+      if (mode === "back") {
+        return;
+      }
+      if (mode === "versus") {
+        await this.versus();
+        continue;
+      }
+      if (mode === "packs") {
+        await this.menu.packs(
+          this.data,
+          set => this.openPack(set),
+          set => this.openBox(set),
+          {
+            send: k => this.sendGift(k),
+            receive: code => this.receiveGift(code),
+          },
+          true,
+        );
+        save(this.data);
+        continue;
+      }
+      const two = await this.menu.pickFighter(this.data, "Player 2", "p2");
+      if (two < 0) {
+        continue;
+      }
+      this.partner = cardByNumber(two);
+      try {
+        if (mode === "trainers") {
+          await this.ladder();
+        } else {
+          const i = await this.menu.bosses(this.data);
+          if (i >= 0) {
+            await this.bossFight(i);
+          }
+        }
+      } finally {
+        this.partner = undefined;
+      }
+      save(this.data);
+    }
   }
 
   /**

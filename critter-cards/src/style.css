@@ -186,6 +186,12 @@ body {
   right: 72px;
 }
 
+/* Player 2's beast, when two players team up: under Player 1's. */
+.panel-ally {
+  left: 12px;
+  top: calc(96px + var(--safe-top));
+}
+
 .panel-top {
   display: flex;
   justify-content: space-between;
@@ -2226,4 +2232,15 @@ body {
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+/* ---- 2 Players ----------------------------------------------------------- */
+
+.together-buttons {
+  width: min(760px, 94vw);
+  flex: none;
+}
+
+.home-button.boss-coop {
+  background: linear-gradient(135deg, #3a0a14, #ff3b5c 60%, #ffb52e);
 }

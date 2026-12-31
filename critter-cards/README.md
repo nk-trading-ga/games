@@ -125,6 +125,17 @@ button beside the moves: a Potion gives back HP (not offered at full HP), a
 Power Berry makes your next hits stronger, and a Shield Leaf softens the next
 hits on you. Not in two-player fights.
 
+## 2 Players 👫
+
+The 2 Players button opens a menu (`together` in `main.ts`): team up against
+the four trainers or a boss, fight each other, or open packs taking turns.
+Teamed up, Player 1 brings their team leader and Player 2 picks any card; both
+beasts stand on your side (`TEAMUP` in `src/config.ts`, `teamUp` in
+`battle.ts`, Player 2's on the `ally` side with its own panel and trainer).
+Player 1 then Player 2 choose a move, then the foe — given more HP, since it is
+two against one — hits one of them; you lose only when both are out. Prizes go
+to the one collection on the iPad, just as a normal fight's do.
+
 ## Sending packs to friends 📨
 
 A pack holds 10 cards (`PACKS.cards`). Packs can be sent to a friend from Open

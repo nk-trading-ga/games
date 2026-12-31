@@ -7,6 +7,7 @@ import {
   BATTLE,
   CARD,
   EPIC,
+  TEAMUP,
   ITEM,
   ITEMS,
   type ItemId,
@@ -137,6 +138,8 @@ export class Battle {
   private readonly fighters: Array<Fighter>;
   /** The trainers at the edge of the fight; a wild beast or a boss has none. */
   private readonly coaches = new Map<Side, TrainerFigure>();
+  /** Player 2's beast, beside yours, when two players team up. */
+  private ally: Fighter | null = null;
   private alive = true;
 
   constructor(
@@ -159,6 +162,8 @@ export class Battle {
       items: Record<string, number>;
       use: (id: ItemId) => void;
     },
+    /** Player 2's beast, when two players team up against one foe. */
+    partner?: Critter,
   ) {
     this.effects = new Effects(stage, clock, sounds);
     this.player = this.makeFighter(
@@ -170,6 +175,15 @@ export class Battle {
     this.foe = this.makeFighter("foe", foeCritter, trainer.puff, art);
     this.fighters = [this.player, this.foe];
     this.addCoach("player", "You");
+    if (partner) {
+      this.ally = this.makeFighter("ally", partner, statsOf(partner).puff, art);
+      this.fighters.push(this.ally);
+      this.addCoach("ally", "Player 2");
+      // Two against one: the foe is made tougher to match.
+      this.foe.puff = this.foe.maxPuff = Math.round(
+        this.foe.maxPuff * TEAMUP.foePuff,
+      );
+    }
     if (!wild && !boss) {
       this.addCoach("foe", versus ? "Player 2" : trainer.name);
     }
@@ -190,7 +204,12 @@ export class Battle {
   /** A trainer, standing behind their beast, turned to face the fight. */
   private addCoach(side: Side, name: string): void {
     const coach = new TrainerFigure(name);
-    const at = side === "player" ? TRAINER.playerSpot : TRAINER.foeSpot;
+    const at =
+      side === "player"
+        ? TRAINER.playerSpot
+        : side === "ally"
+          ? TEAMUP.coachSpot
+          : TRAINER.foeSpot;
     const other = side === "player" ? ARENA.foeSpot : ARENA.playerSpot;
     coach.root.position.set(at.x, 0, at.z);
     // Watching the other beast, but turned partway to the camera so you see
@@ -201,7 +220,7 @@ export class Battle {
     coach.root.rotation.y = lerpAngle(
       toOther,
       toCamera,
-      side === "player" ? 0.5 : 0.25,
+      side === "foe" ? 0.25 : 0.5,
     );
     this.stage.scene.add(coach.root);
     this.coaches.set(side, coach);
@@ -218,7 +237,12 @@ export class Battle {
     puff: number,
     art: CardArt,
   ): Fighter {
-    const s = side === "player" ? ARENA.playerSpot : ARENA.foeSpot;
+    const s =
+      side === "player"
+        ? ARENA.playerSpot
+        : side === "ally"
+          ? TEAMUP.allySpot
+          : ARENA.foeSpot;
     const spot = new THREE.Vector3(s.x, 0, s.z);
     const isBoss = side === "foe" && this.boss !== undefined;
     if (isBoss) {
@@ -230,18 +254,18 @@ export class Battle {
       ).normalize();
       spot.addScaledVector(away, BOSS.pushBack);
     }
-    const other = side === "player" ? ARENA.foeSpot : ARENA.playerSpot;
+    const other = side === "foe" ? ARENA.playerSpot : ARENA.foeSpot;
     // Face the other critter, turned partway toward the camera so you see a
     // face and not just the back of a head. More so for your own, which
     // otherwise would have its back to you.
     const toOther = Math.atan2(other.x - s.x, other.z - s.z);
     const cam = this.stage.camera.position;
     const toCamera = Math.atan2(cam.x - s.x, cam.z - s.z);
-    const yaw = lerpAngle(toOther, toCamera, side === "player" ? 0.45 : 0.2);
+    const yaw = lerpAngle(toOther, toCamera, side === "foe" ? 0.2 : 0.45);
 
     // Your card lies to the left of your critter on screen, theirs to the
     // right: outside the gap between them, where the moves fly.
-    const away = side === "player" ? -1 : 1;
+    const away = side === "foe" ? 1 : -1;
     const cardSpot = spot
       .clone()
       .addScaledVector(this.stage.screenRight, away * ARENA.cardBeside);
@@ -566,8 +590,13 @@ export class Battle {
   }
 
   private name(f: Fighter): string {
+    if (f.side === "ally") {
+      return `Player 2's ${f.critter.name}`;
+    }
     if (f.side === "player") {
-      return this.versus ? `Player 1's ${f.critter.name}` : f.critter.name;
+      return this.versus || this.ally
+        ? `Player 1's ${f.critter.name}`
+        : f.critter.name;
     }
     return `${this.trainer.name}'s ${f.critter.name}`;
   }
@@ -576,6 +605,66 @@ export class Battle {
    * Two players, taking turns on the same screen. Who goes first is a coin
    * toss; each taps their own moves, and the moves row says whose turn it is.
    */
+  /**
+   * Two players on one side: Player 1, then Player 2, each choose a move for
+   * their own beast, and then the foe hits one of them. Won when the foe is
+   * down; lost only when both of theirs are.
+   */
+  private async teamUp(ally: Fighter): Promise<Outcome> {
+    const players: Array<[Fighter, string, "p1" | "p2"]> = [
+      [this.player, "Player 1", "p1"],
+      [ally, "Player 2", "p2"],
+    ];
+    for (;;) {
+      for (const [f, who, side] of players) {
+        if (f.puff <= 0) {
+          continue;
+        }
+        this.ui.setTurn(who, side);
+        const move = await this.ui.chooseMove(
+          f.critter,
+          f.charge,
+          BATTLE.superCharge,
+          undefined,
+          this.usable(f),
+        );
+        this.ui.setTurn(null);
+        if (move === "ball") {
+          continue;
+        }
+        if ("item" in move) {
+          await this.useItem(f, move.item);
+        } else {
+          await this.use(f, this.foe, move);
+        }
+        if (this.foe.puff <= 0) {
+          await this.faint(this.foe);
+          return "won";
+        }
+        await this.clock.wait(TIMING.betweenTurns * 0.6);
+      }
+      if (this.boss && !this.foe.enraged) {
+        if (this.foe.puff <= this.foe.maxPuff * BOSS.rageAt) {
+          await this.enrage(this.foe);
+        }
+      }
+      // The foe goes for one of them, whichever is still standing.
+      const standing = players.map(p => p[0]).filter(f => f.puff > 0);
+      const target = standing[Math.floor(Math.random() * standing.length)];
+      await this.use(this.foe, target, this.foeMove());
+      if (target.puff <= 0) {
+        await this.faint(target);
+        if (players.every(([f]) => f.puff <= 0)) {
+          return "lost";
+        }
+        const left = players.find(([f]) => f.puff > 0);
+        this.ui.say(`${left?.[1]}, it's up to you now!`);
+        await this.clock.wait(TIMING.announce);
+      }
+      await this.clock.wait(TIMING.betweenTurns * 0.5);
+    }
+  }
+
   private async twoPlayers(): Promise<Outcome> {
     let turn = Math.random() < 0.5 ? 0 : 1;
     const label = (i: number) => (i === 0 ? "Player 1" : "Player 2");
@@ -630,6 +719,14 @@ export class Battle {
     this.ui.say(`Go, ${this.player.critter.name}!`);
     await this.summon(this.player);
     this.ui.showPanel("player");
+    if (this.ally) {
+      const ally = this.ally;
+      this.ui.setPuff("ally", ally.puff, ally.maxPuff);
+      this.ui.say(`Go, ${this.name(ally)}!`);
+      await this.summon(ally);
+      this.ui.showPanel("ally");
+      return this.teamUp(ally);
+    }
     if (this.versus) {
       return this.twoPlayers();
     }
@@ -720,6 +817,7 @@ export class Battle {
       !this.boss &&
       (isEpic(this.player.critter) ||
         isEpic(this.foe.critter) ||
+        (this.ally !== null && isEpic(this.ally.critter)) ||
         this.bench.some(isEpic))
     );
   }
@@ -1327,10 +1425,13 @@ export class Battle {
   private async faint(f: Fighter): Promise<void> {
     this.sounds.play("faint");
     this.coach(f.side, "sad", 3);
-    this.coach(f.side === "player" ? "foe" : "player", "cheer", 2);
+    this.coach(f.side === "foe" ? "player" : "foe", "cheer", 2);
+    if (f.side === "foe") {
+      this.coach("ally", "cheer", 2);
+    }
     this.ui.say(
-      f.side === "player"
-        ? `${f.critter.name} is knocked out!`
+      f.side !== "foe"
+        ? `${this.name(f)} is knocked out!`
         : `${this.name(f)} is knocked out!`,
     );
     await this.clock.wait(0.4);
@@ -1528,12 +1629,12 @@ export class Battle {
   }
 
   /** What in the bag would do anything now: no potion at full HP. */
-  private usable(): Record<string, number> | undefined {
+  private usable(f = this.player): Record<string, number> | undefined {
     if (!this.bag) {
       return undefined;
     }
     const items = {...this.bag.items};
-    if (this.player.puff >= this.player.maxPuff) {
+    if (f.puff >= f.maxPuff) {
       delete items.potion;
     }
     return items;
